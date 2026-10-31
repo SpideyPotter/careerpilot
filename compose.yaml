@@ -1,0 +1,58 @@
+services:
+  database:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: careerpilot
+      POSTGRES_USER: careerpilot
+      POSTGRES_PASSWORD: ${CP_DB_PASSWORD:?Run python scripts/configure.py first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U careerpilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  research:
+    build:
+      context: .
+      target: research
+    environment:
+      CP_DATABASE_URL: postgresql+psycopg://careerpilot:${CP_DB_PASSWORD:?Required}@database:5432/careerpilot
+      CP_SERVICE_TOKEN: ${CP_SERVICE_TOKEN:?Run python scripts/configure.py first}
+      CP_RESEARCH_URL: http://research:9001/
+      CP_INFERENCE: fixture
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request; r=urllib.request.Request('http://localhost:9001/.well-known/agent-card.json',headers={'Authorization':'Bearer '+os.environ['CP_SERVICE_TOKEN']}); urllib.request.urlopen(r)"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+    restart: unless-stopped
+  control:
+    build:
+      context: .
+      target: control
+    environment:
+      CP_DATABASE_URL: postgresql+psycopg://careerpilot:${CP_DB_PASSWORD:?Required}@database:5432/careerpilot
+      CP_SERVICE_TOKEN: ${CP_SERVICE_TOKEN:?Required}
+      CP_API_TOKEN: ${CP_API_TOKEN:?Run python scripts/configure.py first}
+      CP_RESEARCH_URL: http://research:9001/
+      CP_INFERENCE: fixture
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      research:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+    restart: unless-stopped
+volumes:
+  postgres-data:

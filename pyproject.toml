@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "careerpilot"
+version = "0.1.0"
+description = "Auditable job preparation with an ADK supervisor, CrewAI worker, A2A and MCP"
+requires-python = ">=3.11,<3.14"
+dependencies = ["pydantic>=2.11,<3", "sqlalchemy>=2,<3"]
+
+[project.optional-dependencies]
+control = ["fastapi>=0.115", "uvicorn", "httpx", "google-adk==1.18.0", "a2a-sdk==0.3.26", "mcp>=1.12,<2", "pypdf", "psycopg[binary]"]
+research = ["crewai==1.15.28", "a2a-sdk==0.3.26", "uvicorn", "psycopg[binary]"]
+test = ["pytest", "httpx"]
+
+[tool.setuptools.packages.find]
+include = ["careerpilot*"]
+
+[tool.setuptools.package-data]
+careerpilot = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
