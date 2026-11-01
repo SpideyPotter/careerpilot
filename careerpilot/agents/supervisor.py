@@ -18,7 +18,8 @@ class CareerSupervisor(BaseAgent):
     async def _run_async_impl(self, ctx):
         store = self.store
         run_id = ctx.session.id
-        request = RunRequest.model_validate(store.run(run_id)["request"])
+        from careerpilot.discovery import DiscoveryRunRequest
+        request = DiscoveryRunRequest.model_validate(store.run(run_id)["request"])
         saved_profile = store.get_kind(run_id, "profile")
         if not saved_profile:
             value = await call_tool("documents", "validate_profile", {"profile":request.profile.model_dump()}, store, run_id)
@@ -28,27 +29,46 @@ class CareerSupervisor(BaseAgent):
             _, profile_ref = saved_profile
         saved_jobs = store.get_kind(run_id,"jobs")
         if not saved_jobs:
-            sources = ["board_a","board_b"] if request.source == "fixtures" else ["greenhouse"]
+            sources = ["board_a","board_b"] if request.source == "fixtures" else [request.source]
             async def discover(source):
-                value = await call_tool("jobs","search_jobs",{"source":source,"board":request.board},store,run_id)
+                if source == "jobspy":
+                    if request.search is None:
+                        raise ValueError("Supply JobSpy search criteria")
+                    value = await call_tool("jobs", "search_jobspy", {"search": request.search.model_dump()}, store, run_id)
+                    store.put(run_id,'discovery:jobspy',value,'mcp.jobs',[profile_ref.id])
+                    if value.get('status') == 'failed':
+                        raise ValueError('JobSpy sources failed; inspect discovery artifact')
+                    value = {'jobs': value['jobs']}
+                else:
+                    value = await call_tool("jobs","search_jobs",{"source":source,"board":request.board},store,run_id)
                 return JobBatch.model_validate(value)
             batches = await asyncio.gather(*(discover(s) for s in sources)) if request.architecture == "parallel" else [await discover(s) for s in sources]
             unique = {job.id:job for batch in batches for job in batch.jobs}
             jobs_ref = store.put(run_id,"jobs",JobBatch(jobs=list(unique.values())).model_dump(),"ADK.discovery",[profile_ref.id])
         else:
             _, jobs_ref = saved_jobs
-        result = await delegate(AgentRequest(run_id=run_id,operation="rank",inputs=[profile_ref,jobs_ref]),store)
+        rank_inputs = [profile_ref,jobs_ref]
+        if request.candidate_evidence is not None:
+            if not request.candidate_evidence.verified:
+                raise ValueError("Verify resume and project evidence before assessment")
+            evidence_ref = store.put(run_id,"candidate-evidence",request.candidate_evidence.model_dump(),"user.verified")
+            rank_inputs.append(evidence_ref)
+        result = await delegate(AgentRequest(run_id=run_id,operation="rank",inputs=rank_inputs),store)
         _, value = store.resolve(run_id,result.output)
         matches = MatchBatch.model_validate(value)
-        # The prototype prepares the highest-scoring eligible fixture, never submits it.
-        if request.source == "fixtures":
-            selected = next((m for m in matches.matches if m.eligibility == "eligible"),None)
-            if selected:
-                draft_result = await delegate(AgentRequest(run_id=run_id,operation="draft",job_id=selected.job_id,
-                                              inputs=[profile_ref,jobs_ref,result.output]),store)
-                _, draft_value = store.resolve(run_id,draft_result.output)
-                app = store.prepare(run_id,Draft.model_validate(draft_value))
-                store.log(run_id,"ADK.application","prepared","ok",detail={"application_id":app.id,"submission":"requires review"})
+        # Searching ends with a shortlist. Application work starts only after
+        # explicit job selection and inspection of the actual employer form.
+        store.put(run_id,"shortlist",{"job_ids":[m.job_id for m in matches.matches if m.eligibility=="eligible"],
+            "needs_review_job_ids":[m.job_id for m in matches.matches if m.eligibility=="unknown"]},
+            "ADK.supervisor",[result.output.id])
+        if request.source == 'pool':
+            from careerpilot.job_pool import JobPool
+            pool = JobPool(store)
+            settings = pool.settings()
+            if settings and settings['payload'].get('prepare_applications') and settings['payload']['profile']==request.profile.model_dump():
+                for match in matches.matches:
+                    if match.eligibility == 'eligible':
+                        pool.enqueue(run_id,match.job_id,request.profile.email)
         store.set_status(run_id,"completed")
         yield Event(author=self.name, content=types.Content(parts=[types.Part(text=json.dumps({"run_id":run_id,"status":"completed"}))]))
 

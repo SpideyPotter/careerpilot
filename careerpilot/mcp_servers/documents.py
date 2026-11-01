@@ -22,7 +22,8 @@ def extract_pdf_text(content_base64: str) -> dict:
     reader = PdfReader(io.BytesIO(raw))
     if reader.is_encrypted or len(reader.pages) > 20: raise ValueError("Use an unencrypted PDF of at most 20 pages")
     text = "\n".join((page.extract_text() or "") for page in reader.pages)[:30000]
-    return {"text":text, "pages":len(reader.pages), "verified":False}
+    from careerpilot.resume_parser import prefill_resume
+    return {"text":text, "pages":len(reader.pages), **prefill_resume(text)}
 
 
 if __name__ == "__main__":

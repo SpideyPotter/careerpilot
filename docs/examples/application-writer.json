@@ -1,0 +1,59 @@
+{
+  "profile": {
+    "name": "Alex Example",
+    "email": "alex@example.invalid",
+    "role": "Backend Engineer",
+    "skills": [
+      "Python",
+      "SQL"
+    ],
+    "experience_years": 1.0,
+    "locations": [
+      "Remote"
+    ],
+    "verified": true
+  },
+  "job": {
+    "id": "example-backend",
+    "title": "Backend Engineer",
+    "company": "Example Company",
+    "location": "Remote",
+    "skills": [
+      "Python"
+    ],
+    "min_experience": 0.0,
+    "description": "Synthetic example: build Python APIs.",
+    "source": "fixture",
+    "url": "https://example.invalid/jobs/backend",
+    "company_url": "",
+    "synthetic": true
+  },
+  "match": {
+    "job_id": "example-backend",
+    "score": 100.0,
+    "eligibility": "eligible",
+    "matched_skills": [
+      "Python"
+    ],
+    "missing_skills": [],
+    "reasons": [
+      "Verified Python and experience"
+    ],
+    "evidence_refs": [
+      "profile",
+      "job"
+    ]
+  },
+  "questions": [
+    {
+      "id": "why",
+      "text": "Why this role?",
+      "mandatory": true,
+      "kind": "motivation",
+      "max_length": 4000
+    }
+  ],
+  "source_url": null,
+  "fetched_at": null,
+  "snapshot_sha256": null
+}

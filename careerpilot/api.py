@@ -9,10 +9,13 @@ from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StrictStr
+from sqlalchemy import text
 from .contracts import (RunRequest, ApprovalRequest, EditRequest, CareerPilotReport,
                         MatchBatch, AgentRequest, Draft)
+from .discovery import DiscoveryRunRequest
 from .store import Store, Conflict
 from .mcp_client import call_tool
+from .security import BodyLimitMiddleware, validate_production
 
 STATIC = Path(__file__).parent / "static"
 
@@ -27,8 +30,11 @@ class ResumeExtractRequest(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app):
+    validate_production("CP_API_TOKEN", "CP_SERVICE_TOKEN")
     store = Store()
     app.state.store = store
+    from .browser.executor import BrowserExecutor
+    app.state.browser = BrowserExecutor(store)
     store.recover()
     async def worker():
         from .agents.supervisor import run_workflow
@@ -36,14 +42,25 @@ async def lifespan(app):
             run_id = store.claim()
             if run_id:
                 try: await run_workflow(store,run_id)
-                except Exception: logging.exception("Workflow failed: %s",run_id)
+                except Exception:
+                    store.set_status(run_id, "failed", "Workflow failed; inspect service logs and retry.")
+                    logging.exception("Workflow failed: %s",run_id)
             else:
                 await asyncio.sleep(0.5)
     task = asyncio.create_task(worker())
-    yield
-    task.cancel()
-    with contextlib.suppress(asyncio.CancelledError): await task
-    store.engine.dispose()
+    from .pool_service import background_loop
+    pool_task = asyncio.create_task(background_loop(store,app.state.browser,call_tool))
+    try:
+        yield
+    finally:
+        pool_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await pool_task
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        await app.state.browser.shutdown()
+        store.engine.dispose()
 
 
 app = FastAPI(title="CareerPilot",version="0.1.0",lifespan=lifespan,docs_url="/api/docs")
@@ -66,7 +83,7 @@ async def guard(request: Request, call_next):
         if content_length > 3_000_000:
             return JSONResponse({"detail":"Request too large"},status_code=413)
     expected = os.getenv("CP_API_TOKEN", "")
-    if request.url.path.startswith("/api/") and request.url.path not in {"/api/session","/api/health"}:
+    if request.url.path.startswith("/api/") and request.url.path not in {"/api/session","/api/health","/api/ready"}:
         supplied = request.headers.get("authorization", "").removeprefix("Bearer ") or request.cookies.get("cp_session", "")
         if expected and not hmac.compare_digest(supplied,expected):
             return JSONResponse({"detail":"Sign in with your local access token"},status_code=401)
@@ -74,7 +91,12 @@ async def guard(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     return response
+
+
+app.add_middleware(BodyLimitMiddleware)
 
 
 @app.exception_handler(Conflict)
@@ -92,13 +114,23 @@ def health():
     return {"status":"ok","version":"0.1.0","submission_target":"mock only"}
 
 
+@app.get("/api/ready")
+def ready(request: Request):
+    try:
+        with request.app.state.store.engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+    return {"status": "ready"}
+
+
 @app.post("/api/session")
 async def session(body: SessionRequest, request: Request):
     expected = os.getenv("CP_API_TOKEN", "")
     if not hmac.compare_digest(body.token,expected):
         raise HTTPException(401,"Invalid access token")
     response = JSONResponse({"ok":True})
-    response.set_cookie("cp_session",expected,httponly=True,secure=request.url.scheme=="https",samesite="strict",max_age=3600)
+    response.set_cookie("cp_session",expected,httponly=True,secure=os.getenv("CP_ENV")=="production" or request.url.scheme=="https",samesite="strict",max_age=3600)
     return response
 
 
@@ -114,8 +146,12 @@ def list_runs(request: Request):
 
 
 @app.post("/api/runs",status_code=202)
-def create_run(body: RunRequest, request: Request):
+def create_run(body: DiscoveryRunRequest, request: Request):
     store = request.app.state.store
+    if body.source == "pool":
+        raise HTTPException(422,"Pool runs are created by the backend collector")
+    if body.source == "jobspy" and body.search is None:
+        raise HTTPException(422,"Supply JobSpy search criteria")
     if body.source == "greenhouse" and not body.board:
         raise HTTPException(422,"Supply a Greenhouse board name")
     if sum(r["status"] in {"queued","running"} for r in store.list_runs()) >= 5:
@@ -142,10 +178,9 @@ async def prepare(run_id: str,job_id: str,request: Request):
     from .a2a_client import delegate
     store = request.app.state.store
     if store.run(run_id)["status"] != "completed": raise Conflict("Wait for the search to complete")
-    inputs = [store.get_kind(run_id,k)[1] for k in ("profile","jobs","matches")]
-    result = await delegate(AgentRequest(run_id=run_id,operation="draft",job_id=job_id,inputs=inputs),store)
-    _, value = store.resolve(run_id,result.output)
-    return store.prepare(run_id,Draft.model_validate(value))
+    from .application_workflow import prepare_actual_application
+    async with request.app.state.browser.lock:
+        return await prepare_actual_application(store,request.app.state.browser,run_id,job_id)
 
 
 @app.get("/api/runs/{run_id}/report",response_model=CareerPilotReport)
@@ -186,4 +221,28 @@ async def extract(body: ResumeExtractRequest):
 def index():
     return FileResponse(STATIC / "index.html")
 
+from .browser.api import router as browser_router
+app.include_router(browser_router)
+
 app.mount("/static",StaticFiles(directory=STATIC),name="static")
+
+
+from .pool_service import WorkspaceSettings
+from .job_pool import JobPool
+
+
+@app.put('/api/workspace')
+def save_workspace(body: WorkspaceSettings, request: Request):
+    JobPool(request.app.state.store).save_workspace(body.model_dump())
+    return {'status':'saved','collection':'scheduled' if body.collection_enabled else 'paused'}
+
+
+@app.get('/api/workspace')
+def get_workspace(request: Request):
+    return JobPool(request.app.state.store).settings()
+
+
+@app.get('/api/offers')
+def get_offers(request: Request):
+    pool=JobPool(request.app.state.store)
+    return {'offers':pool.list(),'applications':pool.applications()}

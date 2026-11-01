@@ -1,0 +1,13 @@
+<!doctype html><title>CareerPilot controlled Workday-style form</title>
+<div id="step"><label>Name *<input required name="name"></label>
+<label>Email *<input required type="email" name="email"></label>
+<label>Country *<select required><option value="">Choose</option><option value="IN">India</option></select></label>
+<label>Resume *<input required type="file"></label></div>
+<button type="button" data-automation-id="bottom-navigation-next-button">Save and Continue</button>
+<script>
+let step=1;
+document.querySelector('button').onclick=async()=>{
+ if(step===1){step=2;document.querySelector('#step').innerHTML='<label>Why this role? *<textarea required></textarea></label>';document.querySelector('button').textContent='Submit Application';}
+ else {const response=await fetch('/submit',{method:'POST'});const data=await response.json();document.querySelector('#step').innerHTML='';const receipt=document.createElement('div');receipt.dataset.automationId='thankYouMessage';receipt.textContent=data.receipt;document.body.append(receipt);}
+};
+</script>

@@ -6,6 +6,12 @@ from a2a.types import SendMessageRequest, MessageSendParams, Message, Part, Text
 from .contracts import AgentResult
 
 
+class RemoteAgentError(ValueError):
+    def __init__(self, detail):
+        self.detail = detail
+        super().__init__("Remote agent failed: " + detail.get("reason", "execution_failed"))
+
+
 async def delegate(request, store):
     url = os.getenv("CP_RESEARCH_URL", "http://127.0.0.1:9001/")
     message = Message(role="user", message_id=uuid.uuid4().hex,
@@ -19,8 +25,19 @@ async def delegate(request, store):
         data = response.json()
     result = data.get("result", {})
     if "error" in data or result.get("status",{}).get("state") != "completed":
-        store.log(request.run_id,"A2A",request.operation,"error")
-        raise ValueError("Remote CrewAI task did not complete")
+        detail = {"reason": "remote_task_failed", "provider_error_code": None, "retryable": False}
+        for artifact in result.get("artifacts", []):
+            for part in artifact.get("parts", []):
+                error = part.get("data", {}).get("careerpilot_error") if part.get("kind") == "data" else None
+                if isinstance(error, dict):
+                    # Preserve only server-classified fields; never echo remote free text.
+                    from .model_config import safe_model_error
+                    code = error.get("provider_error_code")
+                    failure = ValueError("Remote provider failure")
+                    failure.code = code
+                    detail = safe_model_error(failure)
+        store.log(request.run_id,"A2A",request.operation,"error", (time.perf_counter()-started)*1000, detail)
+        raise RemoteAgentError(detail)
     for artifact in result.get("artifacts",[]):
         for part in artifact.get("parts",[]):
             if part.get("kind") == "data":

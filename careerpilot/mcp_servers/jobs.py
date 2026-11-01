@@ -34,5 +34,12 @@ async def search_jobs(source: str, board: str = "") -> dict:
     return JobBatch(jobs=jobs).model_dump()
 
 
+@mcp.tool()
+async def search_jobspy(search: dict) -> dict:
+    """Discover public listings; unknown requirements remain unknown."""
+    from careerpilot.discovery import SearchQuery, search_jobspy as search_connector
+    return (await search_connector(SearchQuery.model_validate(search))).model_dump()
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")

@@ -14,7 +14,7 @@ async def call_tool(server, tool, arguments, store=None, run_id="system"):
     env = {k:v for k,v in os.environ.items() if k in {"PATH","HOME","PYTHONPATH","SYSTEMROOT","LANG","SSL_CERT_FILE","SSL_CERT_DIR"}}
     params = StdioServerParameters(command=sys.executable, args=["-m",f"careerpilot.mcp_servers.{server}"], env=env)
     try:
-        async with asyncio.timeout(45):
+        async with asyncio.timeout(75):
             async with stdio_client(params) as (read, write):
                 async with ClientSession(read, write) as session:
                     await session.initialize()
@@ -28,3 +28,34 @@ async def call_tool(server, tool, arguments, store=None, run_id="system"):
     except Exception:
         if store: store.log(run_id, f"mcp.{server}", tool, "error", (time.perf_counter()-started)*1000)
         raise
+
+
+class FormsClient:
+    """A persistent MCP connection is required for scoped browser sessions."""
+    async def __aenter__(self):
+        from contextlib import AsyncExitStack
+        self.stack = AsyncExitStack()
+        # Provider keys are never propagated to a browser tool process.
+        allowed = {'PATH','HOME','PYTHONPATH','SYSTEMROOT','LANG','SSL_CERT_FILE','SSL_CERT_DIR',
+                   'CP_DATABASE_URL','CP_FORM_ALLOWED_ORIGINS','CP_ENABLE_BROWSER_SUBMIT','CP_BROWSER_HEADED',
+                   'PLAYWRIGHT_BROWSERS_PATH','CP_FORM_TEST_MODE','CP_FORM_MOCK_ORIGIN'}
+        env = {k:v for k,v in os.environ.items() if k in allowed}
+        params = StdioServerParameters(command=sys.executable,args=['-m','careerpilot.mcp_servers.forms'],env=env)
+        try:
+            read,write = await self.stack.enter_async_context(stdio_client(params))
+            self.session = await self.stack.enter_async_context(ClientSession(read,write))
+            await self.session.initialize()
+            return self
+        except BaseException:
+            await self.stack.aclose()
+            raise
+
+    async def call(self, tool, arguments):
+        async with asyncio.timeout(60):
+            result = await self.session.call_tool(tool,arguments)
+        if result.isError:
+            raise ValueError('Forms MCP rejected the operation')
+        return result.structuredContent or json.loads(next(c.text for c in result.content if c.type=='text'))
+
+    async def __aexit__(self, *args):
+        await self.stack.aclose()

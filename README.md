@@ -128,3 +128,33 @@ This produces 40 records: two search patterns × five synthetic profile cases ×
 | `tests/`, `scripts/` | Control tests, E2E smoke test, local runner and pilot evaluator |
 
 Next milestone: add a real mock-portal browser adapter with inspect/fill/read-back/receipt capture, then a durable task queue and OpenTelemetry export. Only after that should live submission adapters and the full architecture comparison be enabled.
+
+## Production hardening in progress
+
+Set `CP_ENV=production` on both services to require credentials of at least 32
+characters. The control service requires distinct `CP_API_TOKEN` and
+`CP_SERVICE_TOKEN`; the research service requires `CP_SERVICE_TOKEN`. Production
+session cookies require HTTPS. Terminate TLS at your reverse proxy and configure
+trusted proxy forwarding explicitly. Both services reject request bodies over
+3,000,000 actual bytes, including chunked bodies. Successful API responses use
+`Cache-Control: no-store`.
+
+GitHub Actions runs the control, policy, adapter and security regression tests on
+Python 3.11–3.13. This does not run the separate ADK/CrewAI end-to-end smoke test.
+The production limitations listed above still apply: these guards do not add
+multi-user accounts, migrations, durable protocol tasks or real submissions.
+
+JobSpy discovery and a Workday browser executor are available as optional
+integrations. See [setup, API/MCP tools, approval controls and controlled browser
+demo](docs/DISCOVERY_AND_BROWSER.md). Real employer submission remains disabled by
+default and was not performed during implementation.
+
+The default product flow is now search → resume/project assessment → shortlist →
+actual application-form inspection and filling. Searching no longer generates
+speculative motivation drafts. See [product workflow](docs/PRODUCT_WORKFLOW.md)
+for implemented behavior and current limits.
+
+The primary GUI now saves candidate data and preferences for a
+[persistent backend job pool](docs/BACKGROUND_JOB_POOL.md). Collection, freshness
+tracking, matching and eligible-job preparation run in the backend while the
+services are running; the GUI is not required to initiate each search.

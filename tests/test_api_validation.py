@@ -65,3 +65,24 @@ def test_valid_resume_body_reaches_document_tool(client, monkeypatch):
     response = client.post("/api/resume/extract", json={"content_base64": "cGRm"})
     assert response.status_code == 200
     assert response.json() == {"text": "Resume text"}
+
+
+def test_actual_oversized_body_is_rejected(client):
+    response = client.post("/api/session", content=b"x" * 3_000_001,
+                           headers={"content-type": "application/json", "content-length": "2"})
+    assert response.status_code == 413
+
+
+def test_api_responses_are_not_cached(client):
+    assert client.get("/api/health").headers["cache-control"] == "no-store"
+
+
+def test_production_session_cookie_is_secure(client, monkeypatch):
+    monkeypatch.setenv("CP_ENV", "production")
+    monkeypatch.setenv("CP_API_TOKEN", "a" * 32)
+    response = client.post("/api/session", json={"token": "a" * 32})
+    assert "Secure" in response.headers["set-cookie"]
+
+
+def test_readiness_fails_when_database_is_unavailable(client):
+    assert client.get("/api/ready").status_code == 503

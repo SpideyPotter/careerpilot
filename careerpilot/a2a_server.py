@@ -12,8 +12,13 @@ from a2a.utils import new_task, new_agent_text_message
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 from .contracts import AgentRequest
+from .model_config import load_model_environment, safe_model_error
+load_model_environment()
 from .agents.research import execute
 from .store import Store
+from .security import BodyLimitMiddleware, validate_production
+
+validate_production("CP_SERVICE_TOKEN")
 
 
 class ResearchExecutor(AgentExecutor):
@@ -24,12 +29,20 @@ class ResearchExecutor(AgentExecutor):
         await updater.start_work()
         try:
             request = AgentRequest.model_validate_json(context.get_user_input())
-            result = await asyncio.to_thread(execute, request, Store())
+            def run_research():
+                store = Store()
+                try:
+                    return execute(request, store)
+                finally:
+                    store.engine.dispose()
+            result = await asyncio.to_thread(run_research)
             await updater.add_artifact([Part(root=DataPart(data=result.model_dump()))], name="blackboard-result")
             await updater.complete()
-        except Exception:
-            # Never echo private profiles, prompts or provider errors to a remote caller.
-            await updater.failed(new_agent_text_message("Research task failed validation or execution; inspect the local audit log."))
+        except Exception as exc:
+            # Only typed classifications cross A2A, never raw provider messages.
+            detail = safe_model_error(exc)
+            await updater.add_artifact([Part(root=DataPart(data={"careerpilot_error": detail}))], name="execution-error")
+            await updater.failed(new_agent_text_message("Research task failed; see the structured execution-error artifact."))
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue):
         raise NotImplementedError("Cancellation is not advertised by this prototype")
@@ -53,3 +66,5 @@ class ServiceAuth(BaseHTTPMiddleware):
         return await call_next(request)
 
 app.add_middleware(ServiceAuth)
+
+app.add_middleware(BodyLimitMiddleware)
