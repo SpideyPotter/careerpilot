@@ -45,3 +45,10 @@ class BodyLimitMiddleware:
                 return messages.pop(0)
             return await receive()
         await self.app(scope, replay, send)
+
+
+def require_run_owner(request, run_id):
+    store = request.app.state.store
+    user_id = getattr(request.state, "user_id", None)
+    if user_id is None or store.owner_of(run_id) != user_id:
+        raise KeyError("Run not found")

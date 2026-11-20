@@ -118,7 +118,7 @@ def test_hard_experience_constraint_overrides_skill_score(profile):
     assert m.score==100 and m.eligibility=='ineligible'
 
 
-def test_crash_recovery_is_explicit(store):
+def test_crash_recovery_requeues_interrupted_ranking(store):
     run=store.create_run({});assert store.claim()==run
-    store.recover();assert store.run(run)['status']=='interrupted'
-    store.retry(run);assert store.claim()==run
+    store.recover();assert store.run(run)['status']=='queued'
+    assert store.claim()==run

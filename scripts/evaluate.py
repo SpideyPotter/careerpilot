@@ -1,51 +1,75 @@
-"""Reproducible two-pattern fixture pilot; not a model-quality benchmark.
-
-Run against a running local server. Default: 2 patterns x 5 profiles x 4 repeats.
-No real employer submissions. Raw records include failures instead of dropping them.
-"""
+"""Compare sequential and parallel fixture discovery in isolated local services."""
 import argparse
+from itertools import product
 import json
-import os
 from pathlib import Path
 import time
-import uuid
-import httpx
+
+if __package__:
+    from .smoke import local_services, locate_research_python, sign_in, wait_for_run
+else:
+    from smoke import local_services, locate_research_python, sign_in, wait_for_run
+
+
+PROFILES = [
+    ('python', ['Python', 'SQL', 'Git'], 0, ['Remote']),
+    ('flutter', ['Flutter', 'Dart', 'Git'], 0, ['Bengaluru']),
+    ('frontend', ['JavaScript', 'React', 'CSS'], 0, ['Remote']),
+    ('senior', ['Python', 'Kubernetes', 'AWS'], 6, ['Remote']),
+    ('no_location_match', ['Python'], 0, ['Tokyo']),
+]
+
 
 def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument('--url',default='http://localhost:8000')
-    parser.add_argument('--repeats',type=int,default=4)
-    parser.add_argument('--output',default='data/evaluation.json')
-    args=parser.parse_args()
-    if not 1<=args.repeats<=10:parser.error('repeats must be 1–10')
-    profiles=[('python',['Python','SQL','Git'],0,['Remote']),('flutter',['Flutter','Dart','Git'],0,['Bengaluru']),
-              ('frontend',['JavaScript','React','CSS'],0,['Remote']),('senior',['Python','Kubernetes','AWS'],6,['Remote']),
-              ('no_location_match',['Python'],0,['Tokyo'])]
-    results=[]
-    with httpx.Client(base_url=args.url,trust_env=False,timeout=30,headers={'Authorization':'Bearer '+os.getenv('CP_API_TOKEN','')}) as c:
-        config=c.get('/api/config');config.raise_for_status()
-        if config.json()['inference']!='fixture':raise SystemExit('This pilot intentionally requires fixture inference.')
-        for repeat in range(args.repeats):
-            for scenario,skills,experience,locations in profiles:
-                for architecture in (['sequential','parallel'] if repeat%2==0 else ['parallel','sequential']):
-                    start=time.perf_counter();run_id=None;error=None;report=None
-                    try:
-                        response=c.post('/api/runs',json={'profile':{'name':'Evaluation candidate','email':uuid.uuid4().hex+'@example.test','role':scenario,'skills':skills,'experience_years':experience,'locations':locations,'verified':True},'architecture':architecture})
-                        response.raise_for_status();run_id=response.json()['run_id'];deadline=time.monotonic()+180
-                        while time.monotonic()<deadline:
-                            response=c.get('/api/runs/'+run_id);response.raise_for_status();run=response.json()
-                            if run['status'] not in {'queued','running'}:break
-                            time.sleep(.5)
-                        else:raise TimeoutError('180-second run cap')
-                        if run['status']!='completed':raise RuntimeError(run['error'] or run['status'])
-                        for app in run['applications']:
-                            r=c.post('/api/applications/'+app['id']+'/approve',json={'version':app['version'],'payload_hash':app['payload_hash']});r.raise_for_status();app=r.json()
-                            c.post('/api/applications/'+app['id']+'/submit',json={'version':app['version'],'payload_hash':app['payload_hash']}).raise_for_status()
-                        report=c.get('/api/runs/'+run_id+'/report').json()
-                    except Exception as exc:error=type(exc).__name__+': '+str(exc)
-                    results.append({'scenario':scenario,'architecture':architecture,'repeat':repeat,'run_id':run_id,'wall_seconds':round(time.perf_counter()-start,3),'success':error is None,'error':error,'inference':'fixture','model_cost_usd':0,'report':report})
-                    path=Path(args.output);path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(results,indent=2))
-                    print(f'{len(results)}: {scenario} / {architecture}: '+('PASS' if error is None else 'FAIL'),flush=True)
-    print(f'Saved {len(results)} records. Fixture timings do not establish LLM quality or cost.')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--research-python', type=Path)
+    parser.add_argument('--repeats', type=int, default=4, choices=range(1, 11))
+    parser.add_argument('--output', type=Path, default=Path('data/evaluation.json'))
+    args = parser.parse_args()
+    try:
+        research_python = locate_research_python(args.research_python)
+    except ValueError as exc:
+        parser.error(str(exc))
 
-if __name__=='__main__':main()
+    results = []
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with local_services(research_python, 'fixture') as (client, store):
+        email = 'evaluation@example.test'
+        owner = sign_in(client, store, email)
+        for repeat, (scenario, skills, experience, locations) in product(range(args.repeats), PROFILES):
+            architectures = ('sequential', 'parallel') if repeat % 2 == 0 else ('parallel', 'sequential')
+            for architecture in architectures:
+                started = time.perf_counter()
+                run_id = None
+                report = None
+                error = None
+                try:
+                    run_id = store.create_run({
+                        'profile': {
+                            'name': 'Evaluation candidate', 'email': email, 'role': scenario,
+                            'skills': skills, 'experience_years': experience, 'locations': locations,
+                            'verified': True,
+                        },
+                        'architecture': architecture, 'source': 'fixtures', 'ranking_only': True,
+                    }, user_id=owner)
+                    wait_for_run(client, run_id)
+                    response = client.get(f'/api/runs/{run_id}/report')
+                    response.raise_for_status()
+                    report = response.json()
+                except Exception as exc:
+                    error = f'{type(exc).__name__}: {exc}'
+                results.append({
+                    'scenario': scenario, 'architecture': architecture, 'repeat': repeat,
+                    'run_id': run_id, 'wall_seconds': round(time.perf_counter() - started, 3),
+                    'success': error is None, 'error': error, 'inference': 'fixture',
+                    'model_cost_usd': 0, 'report': report,
+                })
+                args.output.write_text(json.dumps(results, indent=2) + '\n')
+                status = 'PASS' if error is None else 'FAIL'
+                print(f'{len(results)}: {scenario} / {architecture}: {status}', flush=True)
+    print(f'Saved {len(results)} fixture records to {args.output}.')
+    return int(any(not row['success'] for row in results))
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -52,3 +52,25 @@ def prefill_resume(text):
     return {'profile_fields':fields,'verified':False,
             'review_required':['Confirm extracted facts','Set target role and preferred locations',
                                'Confirm experience duration; internship dates are not automatically totaled']}
+def github_profile_from_pdf(path):
+    """Read a unique profile URL from the résumé's clickable links."""
+    import re
+    from pypdf import PdfReader
+    from pypdf.errors import PyPdfError
+
+    profiles = set()
+    try:
+        with path.open('rb') as file:
+            reader = PdfReader(file)
+            if reader.is_encrypted or len(reader.pages) > 20:
+                return None
+            for page in reader.pages:
+                for reference in page.get('/Annots', []):
+                    action = reference.get_object().get('/A')
+                    url = str(action.get_object().get('/URI', '')) if action else ''
+                    match = re.fullmatch(r'https://github\.com/([a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?)/?', url, re.I)
+                    if match:
+                        profiles.add('https://github.com/' + match[1].casefold())
+    except (OSError, PyPdfError, ValueError, TypeError):
+        return None
+    return next(iter(profiles)) if len(profiles) == 1 else None

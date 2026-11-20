@@ -1,0 +1,204 @@
+{
+ "before": {
+  "model": "gemini-3.1-flash-lite",
+  "git_dirty": true,
+  "n": 40,
+  "ok": 20,
+  "causes": {
+   "Reviewer cited field paths, not artifact IDs (agent)": 20
+  },
+  "agent_failures": 20,
+  "provider_failures": 0,
+  "a2a_verified": 40,
+  "no_submission": 40,
+  "eligibility": 40,
+  "by_case": {
+   "complete": {
+    "n": 20,
+    "ok": 20
+   },
+   "missing_fact": {
+    "n": 20,
+    "ok": 0
+   }
+  },
+  "styles": {
+   "evidence_first": {
+    "n": 20,
+    "ok": 10,
+    "median_workflow": 11.64229965209961,
+    "cost": 0.02155675
+   },
+   "structured": {
+    "n": 20,
+    "ok": 10,
+    "median_workflow": 12.122214198112488,
+    "cost": 0.021340249999999998
+   }
+  },
+  "personas": {
+   "backend_fresher": {
+    "n": 8,
+    "ok": 4
+   },
+   "data_fresher": {
+    "n": 8,
+    "ok": 4
+   },
+   "frontend_fresher": {
+    "n": 8,
+    "ok": 4
+   },
+   "mobile_fresher": {
+    "n": 8,
+    "ok": 4
+   },
+   "platform_returner": {
+    "n": 8,
+    "ok": 4
+   }
+  },
+  "stages": {
+   "Fit Analyst (CrewAI task)": {
+    "n": 40,
+    "median": 2.892195,
+    "p95": 4.87446,
+    "max": 7.167859999999999
+   },
+   "A2A rank round-trip (incl. Fit Analyst)": {
+    "n": 40,
+    "median": 2.94118,
+    "p95": 4.92613,
+    "max": 7.22647
+   },
+   "Application Writer via A2A draft": {
+    "n": 40,
+    "median": 2.168595,
+    "p95": 7.76237,
+    "max": 16.33374
+   },
+   "Independent Reviewer (ADK)": {
+    "n": 20,
+    "median": 1.50021,
+    "p95": 3.24257,
+    "max": 3.5809699999999998
+   }
+  },
+  "workflow": {
+   "n": 20,
+   "median": 11.771287679672241,
+   "p95": 16.918142318725586,
+   "max": 19.70700764656067
+  },
+  "cost_success": 0.042897,
+  "cost_per_success": 0.00214485,
+  "priced": 20,
+  "cost_all": 0.08996,
+  "stage_records": 120,
+  "tokens_in": 3952.5,
+  "tokens_out": 771.15,
+  "total_wall": 610.5483296769962
+ },
+ "after": {
+  "model": "gemini-3.1-flash-lite",
+  "git_dirty": true,
+  "n": 40,
+  "ok": 30,
+  "causes": {
+   "Provider overloaded (HTTP 503)": 5,
+   "Provider timeout (HTTP 504 / read timeout)": 2,
+   "Provider rate limit (HTTP 429)": 3
+  },
+  "agent_failures": 0,
+  "provider_failures": 10,
+  "a2a_verified": 36,
+  "no_submission": 40,
+  "eligibility": 39,
+  "by_case": {
+   "complete": {
+    "n": 20,
+    "ok": 13
+   },
+   "missing_fact": {
+    "n": 20,
+    "ok": 17
+   }
+  },
+  "styles": {
+   "evidence_first": {
+    "n": 20,
+    "ok": 15,
+    "median_workflow": 42.12410807609558,
+    "cost": 0.035813
+   },
+   "structured": {
+    "n": 20,
+    "ok": 15,
+    "median_workflow": 58.48711395263672,
+    "cost": 0.0353135
+   }
+  },
+  "personas": {
+   "backend_fresher": {
+    "n": 8,
+    "ok": 5
+   },
+   "data_fresher": {
+    "n": 8,
+    "ok": 6
+   },
+   "frontend_fresher": {
+    "n": 8,
+    "ok": 8
+   },
+   "mobile_fresher": {
+    "n": 8,
+    "ok": 6
+   },
+   "platform_returner": {
+    "n": 8,
+    "ok": 5
+   }
+  },
+  "stages": {
+   "Fit Analyst (CrewAI task)": {
+    "n": 39,
+    "median": 13.19234,
+    "p95": 66.38215,
+    "max": 76.11318
+   },
+   "A2A rank round-trip (incl. Fit Analyst)": {
+    "n": 39,
+    "median": 13.25039,
+    "p95": 66.43691,
+    "max": 76.16857
+   },
+   "Application Writer via A2A draft": {
+    "n": 36,
+    "median": 10.141919999999999,
+    "p95": 26.84072,
+    "max": 63.80824
+   },
+   "Independent Reviewer (ADK)": {
+    "n": 30,
+    "median": 10.883635,
+    "p95": 36.411480000000005,
+    "max": 46.55139
+   }
+  },
+  "workflow": {
+   "n": 30,
+   "median": 47.66454517841339,
+   "p95": 88.17991948127747,
+   "max": 129.38742852210999
+  },
+  "cost_success": 0.0711265,
+  "cost_per_success": 0.002370883333333333,
+  "priced": 30,
+  "cost_all": 0.084652,
+  "stage_records": 105,
+  "tokens_in": 4142.933333333333,
+  "tokens_out": 890.1,
+  "total_wall": 2381.5769304900896
+ }
+}

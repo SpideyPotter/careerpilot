@@ -2,7 +2,7 @@
 import time
 import uuid
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import MetaData, Table, Column, String, Float, Boolean, insert, update, select
+from sqlalchemy import MetaData, Table, Column, String, Float, Boolean, delete, insert, update, select
 from careerpilot.contracts import ArtifactRef
 from careerpilot.store import Conflict
 
@@ -13,8 +13,8 @@ approvals = Table('browser_approvals', metadata,
     Column('expires', Float, nullable=False), Column('consumed', Boolean, nullable=False))
 
 
-def approve_snapshot(store, run_id, snapshot_ref: ArtifactRef):
-    """Called only by the authenticated owner API; intentionally absent from MCP."""
+def approve_snapshot(store, run_id, snapshot_ref: ArtifactRef, *, automatic=False):
+    """Bind one submission to a reviewed snapshot or a saved automatic policy."""
     kind, payload = store.resolve(run_id, snapshot_ref)
     if not kind.startswith('browser-payload:') or payload.get('status') != 'awaiting_approval':
         raise Conflict('Only a complete browser payload can be approved')
@@ -30,7 +30,7 @@ def approve_snapshot(store, run_id, snapshot_ref: ArtifactRef):
         connection.execute(insert(approvals).values(id=approval_id, run_id=run_id,
             snapshot_id=snapshot_ref.id, payload_hash=snapshot_ref.sha256,
             expires=time.time()+900, consumed=False))
-    store.log(run_id, 'user', 'browser.approved', 'ok', detail={'snapshot_id': snapshot_ref.id})
+    store.log(run_id, 'auto-apply' if automatic else 'user', 'browser.approved', 'ok', detail={'snapshot_id': snapshot_ref.id})
     return {'approval_id': approval_id, 'snapshot_ref': snapshot_ref.model_dump()}
 
 
@@ -58,3 +58,10 @@ def claim_submission(store, candidate_job_key, attempt_id):
                 attempt_id=attempt_id, created=time.time()))
     except IntegrityError as exc:
         raise Conflict('An application attempt already exists for this candidate and job; reconcile its outcome') from exc
+
+
+def release_submission(store, attempt_id):
+    """Forget an attempt the employer's form provably rejected before sending, so it can be retried."""
+    metadata.create_all(store.engine)
+    with store.engine.begin() as connection:
+        connection.execute(delete(intents).where(intents.c.attempt_id == attempt_id))

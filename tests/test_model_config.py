@@ -71,3 +71,22 @@ def test_a2a_provider_failure_reaches_coordinator_without_secret_text(monkeypatc
     assert raised.value.detail['reason'] == 'provider_overloaded'
     assert raised.value.detail['provider_error_code'] == 503
     assert records and 'never expose' not in str(records)
+
+
+def test_a2a_relays_provider_wait_for_retry_scheduling(monkeypatch):
+    pytest.importorskip('a2a')
+    import httpx
+    from careerpilot.a2a_client import delegate, RemoteAgentError
+    from careerpilot.contracts import AgentRequest
+    original_client = httpx.AsyncClient
+
+    def response(request):
+        return httpx.Response(200, json={'result': {'id': 'task-1', 'status': {'state': 'failed'},
+            'artifacts': [{'parts': [{'kind': 'data', 'data': {'careerpilot_error': {
+                'provider_error_code': 429, 'retry_after': 54000.0}}}]}]}})
+    monkeypatch.setattr(httpx, 'AsyncClient', lambda **kw: original_client(
+        transport=httpx.MockTransport(response), **kw))
+    store = SimpleNamespace(log=lambda *args: None)
+    with pytest.raises(RemoteAgentError) as raised:
+        asyncio.run(delegate(AgentRequest(run_id='test', operation='rank', inputs=[]), store))
+    assert raised.value.detail['reason'] == 'rate_limited' and raised.value.detail['retry_after'] == 54000.0

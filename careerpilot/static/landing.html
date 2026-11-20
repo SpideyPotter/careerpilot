@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Browse live jobs and manage your applications in a private CareerPilot workspace.">
+  <title>CareerPilot · Sign in</title>
+  <link rel="stylesheet" href="/static/landing.css">
+  <script src="/static/landing.js?v=performance-1" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="wordmark" href="/" aria-label="CareerPilot home"><span aria-hidden="true">↗</span>CareerPilot</a>
+    <a class="jobs-link" href="/jobs">Browse jobs <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="layout">
+    <section class="intro" aria-labelledby="intro-title">
+      <h1 id="intro-title">Find your<br> next role.</h1>
+      <p>Explore live job listings, check how they fit your experience, and prepare applications in your private workspace.</p>
+      <section class="listings" id="listing-preview" aria-labelledby="listings-title" hidden>
+        <h2 id="listings-title">Recently listed</h2>
+        <ul id="recent-listings"></ul>
+        <a href="/jobs">View all jobs <span aria-hidden="true">→</span></a>
+      </section>
+    </section>
+    <section class="account" aria-labelledby="account-title">
+      <h2 id="account-title">Sign in</h2>
+      <p id="account-description">Access your saved profile and applications.</p>
+      <form id="account-form" method="post" action="/api/session">
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="username" maxlength="254" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" maxlength="256" required aria-describedby="password-hint">
+        <small id="password-hint" hidden>Use at least 12 characters.</small>
+        <p id="account-error" role="alert" hidden></p>
+        <button class="submit" type="submit" id="account-submit">Sign in <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="switch"><span id="switch-text">New to CareerPilot?</span> <button id="switch-mode" type="button">Create an account</button></div>
+    </section>
+  </main>
+</body>
+</html>

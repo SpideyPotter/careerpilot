@@ -1,18 +1,146 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CareerPilot — Your next chapter</title><link rel="stylesheet" href="/static/styles.css?v=job-cards-2"><script src="/static/app.js?v=gui-cleanup-3" defer></script><script src="/static/browser.js?v=1" defer></script><script src="/static/pool.js?v=job-cards-2" defer></script><script src="/static/profile.js?v=gui-cleanup-3" defer></script></head>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareerPilot · Your job search</title>
+  <link rel="stylesheet" href="/static/styles.css?v=batch-answers-1">
+  <script src="/static/app.js?v=performance-1" defer></script>
+  <script src="/static/browser.js?v=official-careers-1" defer></script>
+  <script src="/static/pool.js?v=lifecycle-roles-1" defer></script>
+  <script src="/static/profile.js?v=portal-pool-1" defer></script>
+  <script src="/static/notifications.js?v=eligibility-answers-1" defer></script>
+  <script src="/static/email.js?v=2" defer></script>
+</head>
 <body>
-<aside class="sidebar"><a class="brand" href="/" aria-label="CareerPilot home"><span class="logo">↗</span>CareerPilot<span class="beta">BETA</span></a><p class="nav-label">WORKSPACE</p><nav><button class="nav active" data-tab="dashboard"><span>▦</span> Overview</button><button class="nav" data-tab="search"><span>⌕</span> Job search</button><button class="nav" data-tab="applications"><span>▤</span> Applications <b id="nav-count">0</b></button><button class="nav" data-tab="profile"><span>◉</span> Your profile</button><button class="nav" data-tab="browser"><span>↗</span> Browser application</button><div class="nav-divider"></div><p class="nav-label">UNDER THE HOOD</p><button class="nav" data-tab="activity"><span>⌁</span> Agent activity</button><button class="nav" data-tab="blackboard"><span>▧</span> Shared blackboard</button></nav></aside>
-<main><header class="topbar"><span id="breadcrumb">Workspace <span class="slash">/</span> Overview</span><div><span class="environment"><span class="online-dot"></span> Prototype workspace</span><button class="icon-button" id="refresh" aria-label="Refresh data">↻</button></div></header>
-<div class="content"><section class="page-title"><div><p class="eyebrow">A LITTLE LESS SEARCHING. A LITTLE MORE MOMENTUM.</p><h1 id="page-title">Your next chapter starts here.</h1><p id="page-subtitle">A thoughtful job search, with you in the pilot’s seat.</p></div><button class="primary" id="new-search">Manage my data</button></section>
-<div id="toast" role="status" aria-live="polite" hidden></div>
-<section id="dashboard" class="tab-panel"><div class="stats"><article><div>Search runs <span>⌕</span></div><strong id="stat-runs">0</strong><small>Saved in your blackboard</small></article><article><div>Eligible matches <span>↗</span></div><strong id="stat-matches">0</strong><small>From your selected search</small></article><article><div>Ready for review <span>▤</span></div><strong id="stat-drafts">0</strong><small>Your approval comes first</small></article><article><div>Mock submissions <span>✓</span></div><strong id="stat-submitted">0</strong><small>No employers contacted</small></article></div>
-<div class="overview-focus"><article class="panel focus-card"><h2>Find the fit.<br>Make your next move.</h2><p>Start with your skills and preferences. Your agents find matches and prepare a draft you can actually inspect.</p><button class="primary" id="hero-start">Set up my profile <span>→</span></button></article></div>
-<div class="section-heading"><div><h2>Your recent searches</h2><p>Pick up where you left off.</p></div><button class="text-button" data-go="search">View matches →</button></div><div id="run-list" class="panel"></div></section>
-<section id="search" class="tab-panel" hidden><div class="offers-heading"><div><h2>Your collected opportunities</h2><p>Collected in the background. Open the original posting to confirm details and apply.</p></div><button class="secondary" id="offers-refresh">Refresh list ↻</button></div><div id="pool-status" class="collection-banner" role="status" aria-live="polite"></div><div class="offers-controls"><label>Filter collected jobs<input id="offers-query" type="search" placeholder="Role, company or location"></label><label>Availability<select id="offers-status"><option value="active">Fresh listings</option><option value="all">All retained offers</option><option value="stale">Stale listings</option><option value="expired">Closed listings</option><option value="unknown">Unconfirmed</option></select></label><label>Sort by<select id="offers-sort"><option value="recent">Recently collected</option><option value="fit">Fit score</option><option value="company">Company</option></select></label></div><p id="offers-count" class="muted" aria-live="polite"></p><div id="offer-pool" class="offers-grid"></div><div id="pool-applications"></div><details class="assessment-history"><summary>Assessment runs and detailed evidence</summary><div class="toolbar"><label>Assessment run<select id="run-select"></select></label><button class="secondary" id="export">↓ Export report</button></div><div id="run-status"></div><div id="job-list" class="job-grid"></div></details></section>
-<section id="applications" class="tab-panel" hidden><div class="section-heading"><div><h2>Prepared applications</h2><p>Inspect the exact answer. Approve it. Then submit to the mock portal.</p></div></div><div id="application-list"></div></section>
-<section id="profile" class="tab-panel" hidden><div class="profile-grid"><article class="panel form-panel"><div class="panel-heading"><h2>A profile you can stand behind.</h2></div><p class="muted">Only enter facts you can verify. These fields become the source of truth for this search.</p><form id="profile-form"><div class="two-col"><label>Full name<input name="name" required maxlength="100" placeholder="Your name"></label><label>Email<input name="email" type="email" required placeholder="you@example.com"></label></div><label>Target role<input name="role" required placeholder="Backend developer intern"></label><label>Skills <small>Comma-separated</small><input name="skills" required placeholder="Python, SQL, Git"></label><div class="two-col"><label>Experience in years<input name="experience_years" type="number" min="0" max="60" step="0.5" value="0" required></label><label>Preferred locations<input name="locations" required placeholder="Remote, Bengaluru"></label></div><div><label>Search keywords<input name="search_term" placeholder="Software engineer intern"></label><label>Search location<input name="search_location" placeholder="Hyderabad"></label><label>Job board<select name="search_site"><option value="indeed">Indeed</option><option value="linkedin">LinkedIn</option><option value="naukri">Naukri</option></select></label></div><label>Projects <small>One project per line: name: what you built and technologies used</small><textarea name="project_notes" rows="4" placeholder="Project name: implementation, technologies and results you can verify"></textarea></label><label>Education details<textarea name="education_notes" rows="2" placeholder="Degree, institution, graduation year"></textarea></label><label>Experience details<textarea name="experience_notes" rows="2" placeholder="Role, organization, dates and responsibilities"></textarea></label><label>Required application information <small>One exact question and answer per line</small><textarea name="confirmed_answers" rows="4" placeholder="Available start date: January 2027&#10;Are you authorized to work in India?: Yes"></textarea></label><label class="checkbox"><input type="checkbox" name="verified" required><span>I have verified these facts. For example mode, I understand these are synthetic candidate details.</span></label><button type="submit" class="primary full">Save profile and enable background collection <span>→</span></button></form></article><article class="panel resume-panel"><span class="large-icon">▤</span><h3>Start from your resume</h3><p>Upload a PDF to prefill your name, email, skills, projects, education and experience details. Review the extracted fields before confirming them.</p><label class="upload">Choose PDF<input type="file" id="resume-file" accept="application/pdf"></label><small>PDF · up to 2 MiB · 20 pages</small><textarea id="resume-text" readonly placeholder="Extracted text will appear here…" rows="12"></textarea></article></div></section>
-<section id="browser" class="tab-panel" hidden><article class="panel form-panel"><h2>Prepare a Workday application</h2><p>Select a search run, open an allowed employer page, and inspect its questions. Review the exact filled values before approving submission.</p><label>Workday job URL<input id="browser-url" type="url" placeholder="https://employer.myworkdayjobs.com/…"></label><button id="browser-open" class="primary">Open application page</button><button id="browser-start" class="secondary">Start application</button><button id="browser-inspect" class="secondary">Refresh form</button><p id="browser-status" role="status"></p><div id="browser-fields"></div><div class="application-actions"><button id="browser-fill" class="secondary">Save answers to form</button><button id="browser-next" class="secondary">Next step</button><button id="browser-prepare" class="primary">Review complete payload</button></div><div id="browser-review"></div><button id="browser-approve" class="secondary" disabled>Approve exact payload</button><button id="browser-submit" class="primary" disabled>Submit approved application</button><button id="browser-close" class="secondary">Close browser session</button></article></section><section id="activity" class="tab-panel" hidden><div class="section-heading"><div><h2>Every handoff, in view.</h2><p>Real callback events and protocol calls for the selected run.</p></div><span class="tag">MEASURED · NOT SIMULATED TIMINGS</span></div><article class="panel heatmap-panel"><h3>Agent operation latency</h3><p class="muted">Average milliseconds per completed operation. Darker cells indicate slower calls.</p><div id="heatmap"></div></article><div class="panel table-wrap"><table><thead><tr><th>Time</th><th>Agent / service</th><th>Operation</th><th>Status</th><th>Duration</th></tr></thead><tbody id="event-list"></tbody></table></div></section>
-<section id="blackboard" class="tab-panel" hidden><div class="section-heading"><div><h2>One shared source of truth.</h2><p>Immutable artifacts link each agent’s output to the inputs it used.</p></div></div><div id="artifact-list"></div></section>
-<footer class="main-footer"><span>CareerPilot · Built for the next step.</span><span>v0.1 · Local research prototype</span></footer></div></main>
-<dialog id="login-dialog"><form id="login-form"><h2>Unlock your workspace</h2><p>Enter the access token configured on your server.</p><label>Access token<input type="password" id="access-token" required></label><button class="primary full">Continue</button></form></dialog>
-</body></html>
+<a class="skip-link" href="#page-title">Skip to content</a>
+<aside class="sidebar">
+  <a class="brand" href="/" aria-label="CareerPilot home"><span class="logo" aria-hidden="true">↗</span>CareerPilot</a>
+  <p class="nav-label">YOUR WORKSPACE</p>
+  <nav aria-label="Main navigation" class="main-nav">
+    <button class="nav active" data-tab="dashboard" aria-current="page"><span aria-hidden="true">▦</span>Overview</button>
+    <button class="nav" data-tab="search"><span aria-hidden="true">⌕</span>Jobs <b id="jobs-nav-count">0</b></button>
+    <button class="nav" data-tab="applications"><span aria-hidden="true">▤</span>Applications <b id="nav-count">0</b></button>
+    <button class="nav" data-tab="profile"><span aria-hidden="true">◉</span>Profile</button>
+    <button class="nav browser-nav" data-tab="browser"><span aria-hidden="true">↗</span>Application workspace</button>
+  </nav>
+  <details class="tools-nav"><summary>Tools & activity</summary><nav aria-label="Tools">
+    <button class="nav" data-tab="activity">Activity log</button>
+    <button class="nav" data-tab="blackboard">Saved evidence</button>
+  </nav></details>
+  <p class="sidebar-note">Your facts. Your approval.<br>You decide what gets submitted.</p>
+</aside>
+<main>
+  <header class="topbar"><span id="breadcrumb">Workspace / Overview</span><div><span class="environment">Local workspace</span><button class="secondary" id="account-button">Sign in</button><button class="icon-button" id="refresh" aria-label="Refresh workspace">↻</button></div></header>
+  <div class="content">
+    <section class="page-title"><div><h1 id="page-title" tabindex="-1">Overview</h1><p id="page-subtitle">Your jobs, applications and next steps.</p></div><button class="secondary" id="new-search">Edit profile</button></section>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+    <section id="attention-banner" class="attention-banner" hidden><span><strong id="attention-banner-count"></strong> Your agent needs your input.</span><button class="text-button" id="attention-toggle" aria-expanded="false" aria-controls="attention">Review questions</button></section>
+    <section id="attention-refresh-error" class="attention-banner" hidden><span role="status">Application questions could not refresh. CareerPilot will retry automatically.</span><button type="button" class="text-button" id="attention-retry">Retry now</button></section>
+    <section id="attention" class="panel attention-panel" aria-labelledby="attention-title" hidden><h2 id="attention-title">Needs your attention <span id="attention-count"></span></h2><p>Answer a question or review the application. Nothing is submitted by replying here.</p><div id="attention-list" aria-live="polite"></div></section>
+
+    <section id="dashboard" class="tab-panel">
+      <div class="stats">
+        <article><div>Fresh jobs</div><strong id="stat-jobs">—</strong><small>Recently seen by your sources</small></article>
+        <article><div>Saved jobs</div><strong id="stat-saved">—</strong><small>Including older listings</small></article>
+        <article><div>Applications</div><strong id="stat-drafts">—</strong><small>In your application queue</small></article>
+        <article><div>Needs your input</div><strong id="stat-attention">0</strong><small>Questions and blocked steps</small></article>
+      </div>
+      <article class="panel focus-card"><div><span class="eyebrow">YOUR NEXT STEP</span><h2 id="overview-title">Set up your job search</h2><p id="overview-copy">Add your resume, check your details, and choose where you want to work.</p><div id="overview-checklist" class="setup-checklist"></div></div><button class="primary" id="hero-start">Set up profile →</button></article>
+      <div class="section-heading"><div><h2>Recently collected</h2><p>Open the original listing to check details and apply.</p></div><button class="text-button" data-go="search">View all jobs →</button></div>
+      <div id="overview-recent" class="panel"><div class="empty">Loading your jobs…</div></div>
+      <details class="assessment-history"><summary>Recent assessment checks</summary><div id="run-list" class="panel"></div></details>
+    </section>
+
+    <section id="search" class="tab-panel" hidden>
+      <div class="offers-heading"><p>Open roles from employer careers pages.</p><div class="inline-actions"><button class="secondary" id="collection-toggle" disabled>Pause assessments</button><button class="secondary" id="offers-refresh">Refresh list ↻</button></div></div>
+      <div id="pool-status" class="collection-banner" role="status" aria-live="polite">Loading job status…</div>
+      <div class="offers-controls">
+        <label class="job-query">Search jobs<input id="offers-query" type="search" placeholder="Role, company or location"></label>
+        <button class="secondary" id="filters-toggle" aria-expanded="false" aria-controls="job-filters">Filters</button><div class="offers-filter-fields" id="job-filters"><label>Source<select id="offers-source"><option value="all">All sources</option></select></label>
+        <label>Availability<select id="offers-status"><option value="active">Fresh listings</option><option value="all">All saved listings</option><option value="stale">Needs recheck</option><option value="expired">Closed</option><option value="unknown">Unconfirmed</option></select></label>
+        <label>Sort by<select id="offers-sort"><option value="recent">Newest collected</option><option value="fit">Fit score</option><option value="company">Company name</option></select></label></div>
+      </div>
+      <p id="offers-count" class="muted" aria-live="polite"></p>
+      <div id="offer-pool" class="offers-grid"><div class="offers-empty">Loading jobs…</div></div>
+      <button class="secondary load-more" id="offers-more" hidden>Show more jobs</button>
+      <details class="assessment-history"><summary>Assessment details & export</summary><div class="toolbar"><label>Assessment<select id="run-select"></select></label><button class="secondary" id="export">Export report</button></div><div id="run-status"></div><div id="job-list" class="job-grid"></div></details>
+    </section>
+
+    <section id="applications" class="tab-panel" hidden>
+      <p class="section-intro">Review applications and resolve blocked steps here. Each submission needs your approval.</p>
+      <div id="pool-applications"></div>
+      <details id="legacy-applications" class="assessment-history" hidden><summary>Demo drafts · mock submission only</summary><div id="application-list"></div></details>
+      <div class="application-help"><span>Need to inspect a supported Workday form?</span><button class="secondary" data-go="browser">Open application workspace →</button></div>
+    </section>
+
+    <section id="profile" class="tab-panel" hidden>
+      <div class="profile-grid">
+        <article class="panel form-panel"><h2>Your verified information</h2><p class="muted">Review imported facts before saving. Your preferences guide future collections.</p>
+          <section class="panel"><h2>Email connection</h2><p id="email-connection-status" role="status"></p><button type="button" class="secondary" id="email-connect">Connect Gmail</button><button type="button" class="secondary" id="email-disconnect" hidden>Disconnect Gmail</button></section>
+          <form id="profile-form">
+            <label>Full name<input name="name" autocomplete="name" required maxlength="100" placeholder="Your name"></label>
+            <label>Email<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+            <label>Role you want<input name="role" required placeholder="Software developer intern"></label>
+            <label>Skills <small>Separate with commas</small><input name="skills" required placeholder="Python, SQL, Git"></label>
+            <label>Experience in years<input name="experience_years" type="number" min="0" max="60" step="any" required placeholder="0 for no work experience"></label>
+            <label>Preferred locations<input name="locations" required placeholder="Remote, Bengaluru, Hyderabad"></label>
+            <label hidden>Search keywords<input name="search_term"></label>
+            <label hidden>Search locations<input name="search_location"></label>
+            <fieldset class="source-picker" hidden><legend>Job sources <span id="source-count"></span></legend><p class="muted">Choose any sources. India-focused options are listed first.</p><div id="source-options"></div></fieldset>
+            <label>Projects <small>One per line: project name: what you built</small><textarea name="project_notes" rows="3" placeholder="Job tracker: built a Python API and dashboard"></textarea></label>
+            <label>Education<textarea name="education_notes" rows="2" placeholder="Degree, institution, graduation year"></textarea></label>
+            <label>Work experience<textarea name="experience_notes" rows="3" placeholder="Role, organization, dates and responsibilities"></textarea></label>
+            <label>Reusable application answers <small>One per line: question: answer. Use “Current student status” and “Authorized to work in India” with Yes or No. Use “Public GitHub profile” with your profile URL.</small><textarea name="confirmed_answers" rows="3" placeholder="Available start date: January 2027"></textarea></label>
+            <fieldset id="learned-form-questions" class="profile-section" hidden>
+              <legend>Employer questions</legend>
+              <p class="muted">Optional answers for questions seen on employer forms. Saved answers belong to your account.</p>
+              <div id="learned-question-fields"></div>
+            </fieldset>
+            <label class="checkbox"><input type="checkbox" name="auto_submit"><span>Automatically submit matching applications using my verified details. Ask me when information is missing.</span></label>
+            <div class="profile-save-area"><label class="checkbox"><input type="checkbox" name="verified" required><span>I have reviewed and verified the facts above.</span></label><button type="submit" class="primary full">Save profile & enable assessments</button><p id="profile-save-error" class="inline-error" role="alert" hidden></p></div>
+          </form>
+        </article>
+        <article class="panel resume-panel"><span class="eyebrow">START HERE</span><h2>Import your resume</h2><p>Upload a PDF to prefill your details. You can edit every imported field.</p><label class="upload">Choose a PDF<input type="file" id="resume-file" accept="application/pdf"></label><small>Text-based PDF · up to 2 MiB · 20 pages</small><details class="resume-extracted"><summary>View extracted text</summary><textarea id="resume-text" readonly aria-label="Extracted resume text" placeholder="Your extracted text will appear here." rows="8"></textarea></details><p class="resume-note">Importing does not save your profile or submit an application.</p></article>
+      </div>
+    </section>
+
+    <section id="browser" class="tab-panel" hidden>
+      <article class="panel form-panel browser-panel"><div class="panel-heading"><h2>Prepare an application</h2><span id="submission-mode" class="tag">Checking submission settings…</span></div><p class="muted">Supports allowed Workday forms. Open the page, complete each step, then review your answers.</p>
+        <div class="browser-setup"><label>Saved search<select id="browser-run"></select></label><label>Employer job URL<input id="browser-url" type="url" placeholder="Paste a verified employer posting URL"></label></div>
+        <div class="inline-actions"><button id="browser-open" class="primary">Open application</button><button id="browser-start" class="secondary" disabled>Start application</button><button id="browser-inspect" class="secondary" disabled>Refresh form</button><button id="browser-close" class="text-button" disabled>Close session</button></div>
+        <p id="browser-status" class="browser-status" role="status">Open an employer job URL to begin.</p>
+        <div id="browser-fields"></div>
+        <div class="application-actions browser-form-actions"><button id="browser-fill" class="secondary" disabled>Save answers</button><button id="browser-next" class="primary" disabled>Continue to next step →</button><button id="browser-prepare" class="primary" disabled>Review answers →</button></div>
+        <div id="browser-review"></div>
+        <div class="application-actions" id="browser-approval-actions" hidden><button id="browser-approve" class="secondary" disabled>Approve these answers</button><button id="browser-submit" class="primary" disabled>Submit application</button></div>
+      </article>
+    </section>
+
+    <section id="activity" class="tab-panel" hidden><p class="section-intro">Measured operations for the selected assessment.</p><article class="panel heatmap-panel"><h2>Operation times</h2><div id="heatmap"></div></article><div class="panel table-wrap"><table><thead><tr><th>Time</th><th>Agent / service</th><th>Operation</th><th>Status</th><th>Duration</th></tr></thead><tbody id="event-list"></tbody></table></div></section>
+    <section id="blackboard" class="tab-panel" hidden><p class="section-intro">Saved outputs and their source references for the selected assessment.</p><div id="artifact-list"></div></section>
+    <footer class="main-footer"><span>CareerPilot</span><span>Your approval is required before submission.</span></footer>
+  </div>
+</main>
+
+
+<dialog id="employer-login" aria-labelledby="employer-login-title">
+  <h2 id="employer-login-title">Sign in on the employer page</h2>
+  <p id="employer-login-status" role="status"></p>
+  <img id="employer-login-screen" alt="Employer sign-in page" hidden>
+  <div class="inline-actions" id="employer-login-scroll" hidden>
+    <button class="secondary" id="employer-scroll-up" type="button">Scroll up</button>
+    <button class="secondary" id="employer-scroll-down" type="button">Scroll down</button>
+  </div>
+  <label>Keyboard for the selected Workday field
+    <textarea id="employer-login-keyboard" rows="1" autocomplete="off" autocapitalize="off"
+      spellcheck="false" placeholder="Click a Workday field above, then type or paste here"></textarea>
+  </label>
+  <div class="inline-actions">
+    <button class="primary" id="employer-login-resume" disabled>Resume application</button>
+    <button class="secondary" id="employer-login-use-saved" hidden>Use saved Workday sign-in</button>
+    <button class="secondary" id="employer-login-create" hidden>Create Workday account</button>
+    <button class="secondary" id="employer-login-close">Close</button>
+  </div>
+</dialog>
+</body>
+</html>

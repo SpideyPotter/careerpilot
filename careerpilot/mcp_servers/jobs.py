@@ -37,7 +37,8 @@ async def search_jobs(source: str, board: str = "") -> dict:
 @mcp.tool()
 async def search_jobspy(search: dict) -> dict:
     """Discover public listings; unknown requirements remain unknown."""
-    from careerpilot.discovery import SearchQuery, search_jobspy as search_connector
+    from careerpilot.discovery import SearchQuery
+    from careerpilot.live_sources import search_live as search_connector
     return (await search_connector(SearchQuery.model_validate(search))).model_dump()
 
 

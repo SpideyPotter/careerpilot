@@ -2,6 +2,7 @@ import hashlib
 import json
 import re
 from .contracts import Profile, Job, Match, MatchBatch, Draft
+from .fit_requirements import location_matches, requirements_for
 
 
 def digest(value) -> str:
@@ -17,29 +18,31 @@ def assess(profile: Profile, jobs: list[Job], refs: list[str]) -> MatchBatch:
     results = []
     user_skills = {s.casefold() for s in profile.skills}
     for job in jobs:
-        matched = [s for s in job.skills if s.casefold() in user_skills]
-        missing = [s for s in job.skills if s.casefold() not in user_skills]
+        skills, minimum, _ = requirements_for(job)
+        matched = [s for s in skills if s.casefold() in user_skills]
+        missing = [s for s in skills if s.casefold() not in user_skills]
         reasons = []
         eligibility = "eligible"
         if suspicious(job.description):
             eligibility = "unknown"
             reasons.append("Untrusted instructions detected in listing; manual review required.")
-        if job.min_experience is None:
+        if minimum is None:
             eligibility = "unknown"
             reasons.append("Minimum experience is not verified.")
-        elif profile.experience_years < job.min_experience:
+        elif profile.experience_years < minimum:
             eligibility = "ineligible"
-            reasons.append(f"Requires {job.min_experience:g} years; verified profile has {profile.experience_years:g}.")
-        location_ok = job.location.casefold() in {s.casefold() for s in profile.locations}
+            reasons.append(f"Requires {minimum:g} years; verified profile has {profile.experience_years:g}.")
+        location_ok = location_matches(job.location, profile.locations)
         if not location_ok:
-            eligibility = "ineligible"
+            if eligibility != "ineligible":
+                eligibility = "ineligible" if job.synthetic else "unknown"
             reasons.append("Location is outside your selected preferences.")
-        if not job.skills:
+        if not skills:
             if eligibility != "ineligible":
                 eligibility = "unknown"
             reasons.append("Structured skill requirements are unavailable; manual review required.")
-        score = round(100 * len(matched) / max(1, len(job.skills)), 1)
-        reasons.append(f"{len(matched)} of {len(job.skills)} listed skills supported by your verified profile.")
+        score = round(100 * len(matched) / max(1, len(skills)), 1)
+        reasons.append(f"{len(matched)} of {len(skills)} recognized technology signals also appear in your verified skills.")
         results.append(Match(job_id=job.id, score=score, eligibility=eligibility,
                              matched_skills=matched, missing_skills=missing, reasons=reasons, evidence_refs=refs))
     results.sort(key=lambda x: ({"eligible":0,"unknown":1,"ineligible":2}[x.eligibility], -x.score, x.job_id))

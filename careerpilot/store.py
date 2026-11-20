@@ -17,6 +17,9 @@ metadata = MetaData()
 runs = Table("runs", metadata, Column("id", String, primary_key=True),
              Column("status", String, nullable=False), Column("request", JSON, nullable=False),
              Column("created", Float, nullable=False), Column("error", String))
+run_owners = Table("run_owners", metadata,
+                   Column("run_id", String, primary_key=True),
+                   Column("user_id", String, nullable=False, index=True))
 artifacts = Table("artifacts", metadata, Column("id", String, primary_key=True),
                   Column("run_id", String, nullable=False), Column("kind", String, nullable=False),
                   Column("version", Integer, nullable=False), Column("sha256", String, nullable=False),
@@ -56,10 +59,17 @@ class Store:
                 dbapi.execute("PRAGMA busy_timeout=30000")
         metadata.create_all(self.engine)
 
-    def create_run(self, request):
+    def create_run(self, request, *, user_id=None, initial_artifacts=()):
         run_id = uuid.uuid4().hex
         with self.engine.begin() as c:
             c.execute(insert(runs).values(id=run_id, status="queued", request=request, created=time.time()))
+            if user_id is not None:
+                c.execute(insert(run_owners).values(run_id=run_id, user_id=user_id))
+            for kind, payload, producer in initial_artifacts:
+                c.execute(insert(artifacts).values(
+                    id=uuid.uuid4().hex, run_id=run_id, kind=kind, version=1,
+                    sha256=digest(payload), payload=payload, producer=producer, inputs=[], created=time.time(),
+                ))
         self.log(run_id, "control", "run.created", "ok")
         return run_id
 
@@ -69,9 +79,16 @@ class Store:
             if not row: raise KeyError("Run not found")
             return dict(row)
 
-    def list_runs(self):
+    def owner_of(self, run_id):
         with self.engine.connect() as c:
-            return [dict(r) for r in c.execute(select(runs).order_by(runs.c.created.desc()).limit(50)).mappings()]
+            return c.execute(select(run_owners.c.user_id).where(run_owners.c.run_id == run_id)).scalar_one_or_none()
+
+    def list_runs(self, user_id=None):
+        statement = select(runs).order_by(runs.c.created.desc()).limit(50)
+        if user_id is not None:
+            statement = statement.join(run_owners, runs.c.id == run_owners.c.run_id).where(run_owners.c.user_id == user_id)
+        with self.engine.connect() as c:
+            return [dict(row) for row in c.execute(statement).mappings()]
 
     def claim(self):
         with self.engine.begin() as c:
@@ -85,9 +102,9 @@ class Store:
             c.execute(update(runs).where(runs.c.id == run_id).values(status=status, error=error))
 
     def recover(self):
-        # Single control worker only in v0.1; don't silently rerun external effects.
+        # The single control worker can resume ranking from immutable artifacts.
         with self.engine.begin() as c:
-            c.execute(update(runs).where(runs.c.status == "running").values(status="interrupted", error="Control process stopped; retry safely resumes immutable stages."))
+            c.execute(update(runs).where(runs.c.status == "running").values(status="queued", error=None))
 
     def retry(self, run_id):
         with self.engine.begin() as c:

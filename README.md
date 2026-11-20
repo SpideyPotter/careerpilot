@@ -1,16 +1,18 @@
 # CareerPilot
 
-A working **first vertical slice** of the multi-agent career assistant. Google ADK coordinates the workflow, a separate CrewAI service ranks jobs and prepares a grounded draft through **A2A 0.3**, and two **MCP servers** supply jobs and document tools. Both services use a shared durable blackboard.
+CareerPilot is a career assistant built with Google ADK,
+CrewAI, A2A 0.3 and MCP. Save a verified profile and resume/project evidence;
+the backend collects job listings, retains a persistent job pool and assesses fit.
+Select a job, inspect the actual application form, fill verified answers, then
+review and approve the exact payload before submission.
 
-The dashboard supports profile entry, PDF text extraction, search, eligibility explanations, application editing, exact-payload approval, mock submission, callback activity, latency heat maps, artifact provenance and Pydantic JSON export.
-
-**This is a single-user prototype. All submissions go to a local mock ledger. Default inference is deterministic fixture output executed through real CrewAI tasks; it is not a live LLM.** No provider credentials are needed for that mode. The ADK supervisor is a deterministic custom workflow agent, not an LLM planner.
+Search produces a shortlist. It does not generate speculative cover letters or
+application answers. Missing facts and unknown requirements require user input.
 
 ## Run locally
 
-Requirements: Python 3.12 recommended; Python 3.11–3.13 supported by project metadata. Commands below are for macOS/Linux. Run them inside this folder.
-
-Keep the frameworks in separate environments to avoid dependency collisions:
+Python 3.12 is recommended (3.11–3.13 supported). Keep control and CrewAI in
+separate environments to avoid framework dependency conflicts:
 
 ```bash
 python3 -m venv .venv-control
@@ -19,142 +21,120 @@ python3 -m venv .venv-control
 python3 -m venv .venv-crew
 .venv-crew/bin/python -m pip install -r requirements-research.lock
 .venv-crew/bin/python -m pip install --no-deps -e .
-.venv-control/bin/python scripts/dev.py
+.venv-control/bin/python -m pip install -e '.[discovery,browser]'
+PLAYWRIGHT_BROWSERS_PATH="$PWD/data/playwright" .venv-control/bin/python -m playwright install chromium
+.venv-control/bin/python scripts/dev.py --inference fixture
 ```
 
-Open **http://localhost:8000** after both services start. The first import of the framework dependencies may take a while. The API documentation is at `/api/docs`.
+Open **http://localhost:8000**. API documentation is at `/api/docs`.
+The launcher finds `.venv-crew`, `.venv-review-crew` or `.venv-research`. Use
+`--research-python /path/to/python` to select another environment.
 
-1. Click **New search**, then **Use example**.
-2. Review the synthetic profile and tick the verification checkbox.
-3. Start a search. Two fixture boards return eight records; deduplication keeps seven jobs.
-4. Open **Applications** to review the highest-scoring eligible draft, or prepare another eligible match.
-5. Save any edits, approve the exact draft, then submit to the mock portal.
-6. Inspect **Agent activity** and **Shared blackboard**. Export the JSON report from Job search.
+1. Sign in, open **Your profile**, enter facts or upload a PDF, and review the extracted fields.
+2. Add search preferences, projects and any verified reusable answers. Confirm the
+   facts and save to enable background collection.
+3. Open **Jobs** to view collected offers, descriptions, source links and fit
+   assessments. The services must stay running for background collection.
+4. Open a supported, explicitly allowed Workday form in **Application workspace**.
+   Complete missing fields and upload your resume. Login, CAPTCHA and unsupported
+   controls require a handoff.
+5. Review the actual filled payload. Approval is tied to its values, destination
+   and attachments. Browser submission is disabled by default.
 
-Local mode binds both services to loopback. SQLite persists at `data/careerpilot.db`. `scripts/dev.py` generates an ephemeral internal service token. Optional `CP_API_TOKEN` protects the dashboard/API; if configured, enter it in the login dialog. This is shared-owner authentication, not a multi-tenant account system. Never expose the unauthenticated local mode publicly.
+Fixture inference exercises real framework tasks without provider calls. Job
+collection still contacts the selected job boards; fixture inference does not
+replace live discovery. The smoke test below provides a fully synthetic local
+acceptance flow without job-board access.
 
-## PostgreSQL containers
+For model inference, configure `CP_CREW_MODEL` and the provider credential in your
+local `.env` or environment, then run with `--inference model`. Do not put keys in
+chat or source control. The independent reviewer also uses `CP_REVIEW_MODEL`;
+Gemini review identifiers can be derived from the configured `gemini/` CrewAI
+identifier. Merely having a credential present does not enable model inference.
+Provider failures remain visible rather than becoming successful fixture output.
+
+SQLite persists at `data/careerpilot.db`. Visitors can browse shared live jobs.
+Create an account and sign in to save a profile, import resume evidence, and work
+on applications. Collection reuses identical searches across accounts and
+publishes the listings to one job pool. Fit assessments remain private.
+
+If you are upgrading an existing single-owner workspace, run this command on
+the project host before registering your email in the dashboard:
+
+```bash
+.venv-control/bin/python scripts/claim_workspace.py
+```
+
+The command prompts for the owner's email and password locally and assigns the
+existing profile and run history to that account. The control and research
+services bind to loopback by default. The launcher creates a service token for
+private control-to-research traffic if absent.
+
+The shared pool imports open roles from configured employer careers pages and
+their official hiring feeds. Collection does not filter by a candidate's role or
+location. Fit scoring and the application queue are evaluated separately.
+Add employer careers URLs with the optional local `CP_OFFICIAL_CAREERS` JSON
+mapping from company name to careers page. Browser filling currently supports Workday and Ashby.
+
+## Verify the local workspace
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH="$PWD/data/playwright" .venv-control/bin/python -m pytest -q
+.venv-control/bin/python scripts/smoke.py
+.venv-control/bin/python scripts/evaluate.py --repeats 1
+```
+
+The smoke test exercises account sign-in and isolation, ADK, CrewAI, A2A, both
+MCP servers, and a controlled Chromium submission. Add `--inference model` to
+the smoke command to use the configured provider. The fixture pilot compares
+sequential and parallel discovery using an isolated database.
+
+Open the dashboard signed out and confirm Jobs loads from the shared live pool.
+Sign in with your account and check that your saved profile and resume evidence
+appear. Sign out and confirm the public job list is still available. To verify
+account isolation, repeat with a second authorized account and check that the
+first account's profile, runs, uploads, and applications are inaccessible.
+
+## Capabilities and boundaries
+
+- Immutable, hash-checked blackboard artifacts, Pydantic contracts, provenance and
+  callback/timing events across processes.
+- Persistent profile, resume evidence, job pool, freshness tracking and preparation
+  queue. Exact facts fill supported form fields; missing information stays explicit.
+- India-prioritized discovery: Indeed/Naukri through JobSpy, official Razorpay
+  and Freshworks career feeds, and Himalayas listings explicitly including India.
+  LinkedIn, Remotive, Jobicy, Arbeitnow and a read-only Greenhouse adapter are
+  also available. Live listings with unknown
+  eligibility cannot be automatically prepared.
+- Persistent in-app questions for missing employer answers, failed resume uploads
+  and uncertain submissions. Replies fill and verify actual form fields; they do
+  not grant submission approval. See [live sources and notifications](docs/LIVE_SOURCES_AND_NOTIFICATIONS.md).
+- Workday browser adapter, controlled portal, attachment binding, approval expiry,
+  duplicate protection and uncertain-outcome recording. An uncertain submission
+  requires reconciliation, never an automatic second click.
+- Separate fit analyst, writer and independent reviewer for recorded agent trials;
+  the product requests writing only when an actual inspected form needs it.
+
+Arbitrary ATS automation, production migrations, distributed task leases,
+cloud deployment and production monitoring remain outside the verified local product. Model review is fallible.
+The small synthetic benchmark is not a labor-market quality evaluation.
+
+[Product workflow](docs/PRODUCT_WORKFLOW.md) ·
+[Background collection](docs/BACKGROUND_JOB_POOL.md) ·
+[Discovery and browser configuration](docs/DISCOVERY_AND_BROWSER.md) ·
+[Architecture](docs/ARCHITECTURE.md) ·
+[Future implementation plan](docs/AGENT_IMPLEMENTATION_PLAN.md)
+
+## Containers and production
 
 ```bash
 python3 scripts/configure.py
 docker compose up --build
 ```
 
-Read `CP_API_TOKEN` from your local `.env` to unlock the dashboard. The configurator creates random secrets and refuses to overwrite an existing file. Compose keeps the database and research service private and publishes the dashboard only at `127.0.0.1:8000`. It uses a persistent PostgreSQL volume. To deploy on a cloud VM, add an authenticated HTTPS reverse proxy, backups and monitoring; the project has **not** been deployed to cloud by this build.
+The configurator creates local random credentials and refuses to overwrite an
+existing `.env`. Compose publishes only loopback dashboard access and keeps
+PostgreSQL and research private. This configuration has not been verified in the
+current acceptance run; SQLite is the tested backend.
 
-The container setup is supplied but has not been executed in the build environment. SQLite is the tested backend; PostgreSQL uses the same SQLAlchemy schema and still needs its own integration test. There are no production migrations yet; `create_all` initializes an empty database.
-
-## What actually runs
-
-1. FastAPI validates a `RunRequest` and persists a queued run.
-2. The single ADK control worker claims it and executes a custom `BaseAgent` through an ADK `Runner`.
-3. ADK calls `validate_profile` in the Documents MCP server over the real stdio protocol.
-4. ADK calls the Jobs MCP server once per source, sequentially or concurrently.
-5. Immutable profile and job artifacts are committed to the blackboard.
-6. An official-SDK A2A message goes to the separate CrewAI process with run-scoped artifact references.
-7. CrewAI reads the shared artifacts, executes its task/guardrail/callback, commits results and returns an A2A artifact reference.
-8. A second CrewAI task prepares the selected draft. The supervisor creates an application awaiting review.
-9. The application API enforces version/hash/expiry checks and writes a mock receipt transactionally after explicit approval.
-
-Artifacts are immutable and hash-checked. Application edits use optimistic concurrency and clear approval. Mock submission retries return the same receipt. Duplicate candidate/job submissions across runs are blocked. Startup marks abandoned running searches as interrupted; explicit retry reuses immutable completed stages.
-
-The mock ledger is not Playwright automation, and its atomicity must not be generalized to arbitrary external websites. An external submission can have an uncertain outcome; browser receipt reconciliation is a future milestone.
-
-## Inference and sources
-
-`CP_INFERENCE=fixture` is the tested default. The custom `FixtureLLM` returns a known contract while exercising the real CrewAI agent/task stack. Skill-match scores are a simple documented overlap percentage after experience/location eligibility checks. They are not predictions of hiring success; the target-role field currently labels the search and is not part of the scoring algorithm.
-
-`CP_INFERENCE=model` enables an experimental CrewAI provider path with `CP_CREW_MODEL` and the provider's required credentials supplied to the research process. This path is **not tested with paid models**, not metered yet, and intentionally requires preserving the grounded contract. It is not the final creative tailoring workflow. ADK remains a deterministic supervisor. Do not use this mode for evaluation claims yet.
-
-Fixture sources are synthetic. The Jobs MCP server also implements a fixed-origin, read-only Greenhouse adapter. Supply the employer's board slug. Unparsed experience and skill requirements remain unknown, so live jobs require manual review and cannot be auto-prepared or submitted. Live retrieval was verified against Duolingo’s public board. The dashboard defaults to Greenhouse and shows company careers and individual application links, plus the listing description. Enter a board slug such as `duolingo` in the search form. Lever and general web search are future adapters.
-
-PDF extraction uses pypdf through MCP. Extracted text is shown for the user to review, not automatically promoted into profile facts. DOCX parsing and richer resume mapping remain future work.
-
-## Verification
-
-```bash
-.venv-control/bin/python -m pytest -q
-.venv-control/bin/python scripts/smoke.py
-```
-
-The smoke test launches both framework services, a temporary database, real A2A and MCP connections; it checks cross-service outputs, authentication, pre-approval blocking, mock submission and idempotency. It cleans up processes and temporary candidate data. See `docs/VERIFICATION.md` for measured results and limits.
-
-A first pilot runner is available against an already-running fixture-mode server:
-
-```bash
-.venv-control/bin/python scripts/evaluate.py --repeats 4
-```
-
-This produces 40 records: two search patterns × five synthetic profile cases × four repeats, including failures. It writes `data/evaluation.json`. It is a **plumbing/timing pilot**, not the architecture specification's four-configuration, two-prompt experiment. Hierarchical planning, peer-to-peer mode, prompt variations, labeled quality datasets, pricing and boxplots remain to be implemented. Do not present deterministic fixture scores as model benchmark results.
-
-## Implementation status against project criteria
-
-| Requirement | v0.1 status |
-|---|---|
-| Blackboard/context sharing | Implemented, used across the two processes; SQLite tested, PostgreSQL configuration supplied |
-| At least two MCP tools | Implemented and exercised: profile validation and job search in separate MCP servers; PDF parsing also implemented |
-| Pydantic structured outputs | Implemented at contracts, references and final report |
-| Agentic patterns | Sequential/parallel discovery implemented; hierarchical LLM planner and P2P comparison pending |
-| Callback monitoring | ADK before/after callbacks, CrewAI task callbacks and guardrails, MCP/A2A timing events; dashboard heat map |
-| A2A interoperability | Implemented and tested with official A2A SDK transport and a real CrewAI remote worker |
-| CrewAI and ADK only | Implemented; no additional agentic framework introduced |
-| Security/guardrails | Initial typed contracts, immutable artifacts, scoped references, draft approval, duplicate protection, restricted tools and API/service tokens |
-| Observability | Persisted audit events and provenance implemented; distributed OpenTelemetry exporter/cost telemetry pending |
-| 40-run evaluation | Two-pattern fixture runner provided; full labeled experiment and plots pending |
-| Cloud deployment | Docker/Compose supplied; cloud deployment pending |
-
-## Limits before production
-
-- One control worker, one owner. No tenant isolation or horizontally safe task leases yet.
-- Blackboard access is through a shared Python storage layer, not a separate authorization-enforcing Blackboard API yet.
-- A2A task lifecycle uses the SDK's in-memory task store; application artifacts persist. Restart recovery reissues work using cached committed artifacts, not durable protocol task polling.
-- No transactional outbox dispatcher, cancellation endpoint, user accounts or session revocation interface yet.
-- Audit entries are application-generated database rows; they are not tamper-proof and do not expose hidden model reasoning.
-- User edits are user-authored assertions. They clear approval; the prototype does not automatically prove every new sentence true.
-- No browser autofill, real application submission, employer status tracking, or live unattended actions.
-- Keep profile data local while developing; implement retention/deletion, document sandboxing, robust egress controls and secret rotation before public deployment.
-
-## Source layout
-
-| Path | Responsibility |
-|---|---|
-| `careerpilot/agents/supervisor.py` | Google ADK workflow and callbacks |
-| `careerpilot/agents/research.py` | CrewAI tasks, explicit fixture inference, guardrails |
-| `careerpilot/a2a_server.py`, `a2a_client.py` | Cross-process protocol transport |
-| `careerpilot/mcp_servers/` | Jobs and documents servers |
-| `careerpilot/store.py` | Blackboard, audit log, approvals and mock ledger |
-| `careerpilot/contracts.py`, `policy.py` | Data contracts and deterministic business validation |
-| `careerpilot/api.py`, `static/` | Application API and dashboard |
-| `tests/`, `scripts/` | Control tests, E2E smoke test, local runner and pilot evaluator |
-
-Next milestone: add a real mock-portal browser adapter with inspect/fill/read-back/receipt capture, then a durable task queue and OpenTelemetry export. Only after that should live submission adapters and the full architecture comparison be enabled.
-
-## Production hardening in progress
-
-Set `CP_ENV=production` on both services to require credentials of at least 32
-characters. The control service requires distinct `CP_API_TOKEN` and
-`CP_SERVICE_TOKEN`; the research service requires `CP_SERVICE_TOKEN`. Production
-session cookies require HTTPS. Terminate TLS at your reverse proxy and configure
-trusted proxy forwarding explicitly. Both services reject request bodies over
-3,000,000 actual bytes, including chunked bodies. Successful API responses use
-`Cache-Control: no-store`.
-
-GitHub Actions runs the control, policy, adapter and security regression tests on
-Python 3.11–3.13. This does not run the separate ADK/CrewAI end-to-end smoke test.
-The production limitations listed above still apply: these guards do not add
-multi-user accounts, migrations, durable protocol tasks or real submissions.
-
-JobSpy discovery and a Workday browser executor are available as optional
-integrations. See [setup, API/MCP tools, approval controls and controlled browser
-demo](docs/DISCOVERY_AND_BROWSER.md). Real employer submission remains disabled by
-default and was not performed during implementation.
-
-The default product flow is now search → resume/project assessment → shortlist →
-actual application-form inspection and filling. Searching no longer generates
-speculative motivation drafts. See [product workflow](docs/PRODUCT_WORKFLOW.md)
-for implemented behavior and current limits.
-
-The primary GUI now saves candidate data and preferences for a
-[persistent backend job pool](docs/BACKGROUND_JOB_POOL.md). Collection, freshness
-tracking, matching and eligible-job preparation run in the backend while the
-services are running; the GUI is not required to initiate each search.
+`CP_ENV=production` requires a service token of at least 32 characters and HTTPS for session cookies. Public deployment still needs migration tooling, retention and deletion controls, backups, and monitoring.

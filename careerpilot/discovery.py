@@ -9,7 +9,9 @@ from careerpilot.contracts import Contract, RunRequest, Job, JobBatch
 
 
 class SearchQuery(Contract):
-    sites: list[Literal['linkedin', 'indeed', 'naukri']] = Field(default_factory=lambda: ['indeed'], min_length=1, max_length=3)
+    sites: list[Literal['linkedin', 'indeed', 'naukri', 'remotive', 'jobicy', 'arbeitnow',
+                        'razorpay', 'freshworks', 'himalayas_india']] = Field(
+        default_factory=lambda: ['indeed', 'naukri', 'razorpay', 'freshworks', 'himalayas_india'], min_length=1, max_length=9)
     search_term: str = Field(min_length=2, max_length=200)
     location: str = Field(min_length=2, max_length=150)
     country: str = Field(default='India', min_length=2, max_length=80)
@@ -31,6 +33,7 @@ class DiscoveryRunRequest(RunRequest):
     source: Literal['fixtures', 'greenhouse', 'jobspy', 'pool'] = 'fixtures'
     search: SearchQuery | None = None
     candidate_evidence: CandidateEvidence | None = None
+    ranking_only: bool = False
 
 
 def text(value, default=''):
@@ -64,7 +67,7 @@ async def search_jobspy(query: SearchQuery):
             from jobspy import scrape_jobs
         except ImportError as exc:
             raise RuntimeError('Install CareerPilot discovery dependencies to enable JobSpy') from exc
-        frame = scrape_jobs(site_name=query.sites, search_term=query.search_term,
+        frame = scrape_jobs(site_name=[s for s in query.sites if s in {'indeed','linkedin','naukri'}], search_term=query.search_term,
             location=query.location, country_indeed=query.country, results_wanted=query.results_wanted,
             hours_old=query.hours_old, is_remote=query.is_remote, description_format='plain', verbose=0)
         batch = normalize_rows(frame.to_dict(orient='records'))

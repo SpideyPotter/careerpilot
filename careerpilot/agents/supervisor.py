@@ -53,22 +53,72 @@ class CareerSupervisor(BaseAgent):
                 raise ValueError("Verify resume and project evidence before assessment")
             evidence_ref = store.put(run_id,"candidate-evidence",request.candidate_evidence.model_dump(),"user.verified")
             rank_inputs.append(evidence_ref)
-        result = await delegate(AgentRequest(run_id=run_id,operation="rank",inputs=rank_inputs),store)
+        # Read-only ranking can safely retry a transient provider failure once.
+        # Keep completed discovery artifacts, and never retry invalid evidence.
+        from careerpilot.model_config import safe_model_error
+        rank_request = AgentRequest(run_id=run_id,operation="rank",inputs=rank_inputs)
+        for attempt in range(2):
+            try:
+                result = await delegate(rank_request,store)
+                break
+            except Exception as exc:
+                detail = getattr(exc,"detail",None) or safe_model_error(exc)
+                if attempt == 1 or not detail.get('retryable'):
+                    raise
+                store.log(run_id,'ADK.supervisor','rank.retry','started',detail={
+                    'attempt':attempt+2,**detail})
+                await asyncio.sleep(.5)
         _, value = store.resolve(run_id,result.output)
         matches = MatchBatch.model_validate(value)
-        # Searching ends with a shortlist. Application work starts only after
-        # explicit job selection and inspection of the actual employer form.
-        store.put(run_id,"shortlist",{"job_ids":[m.job_id for m in matches.matches if m.eligibility=="eligible"],
-            "needs_review_job_ids":[m.job_id for m in matches.matches if m.eligibility=="unknown"]},
-            "ADK.supervisor",[result.output.id])
-        if request.source == 'pool':
-            from careerpilot.job_pool import JobPool
+        from careerpilot.application_workflow import has_automatic_fit, matches_automatic_application
+        from careerpilot.browser.executor import BrowserExecutor
+        from careerpilot.job_pool import JobPool
+        from careerpilot.official_careers import find_official_postings
+
+        jobs = JobBatch.model_validate(store.get_kind(run_id, "jobs")[0])
+        by_id = {job.id: job for job in jobs.jobs}
+        details = store.get_kind(run_id, "fit-details")
+        role_scores = {entry["match"]["job_id"]: entry["score_components"]["role"] * 4
+                       for entry in details[0]["matches"]} if details else {}
+        evidence = request.candidate_evidence.model_dump() if request.candidate_evidence else None
+        matching = [
+            by_id[match.job_id] for match in matches.matches
+            if matches_automatic_application(request.profile, by_id[match.job_id], match,
+                                             role_scores.get(match.job_id, 0), evidence)
+        ]
+        saved_postings = store.get_kind(run_id, "official-postings")
+        if saved_postings:
+            postings = saved_postings[0]
+        else:
+            official = [job for job in jobs.jobs if not job.synthetic and job.source.startswith('official:')]
+            postings = {job.id: {'status': 'official_posting_found', 'url': job.url} for job in official}
+            postings.update(await find_official_postings([job for job in matching if job.id not in postings]))
+        store.put(run_id, "official-postings", postings, "control.careers", [result.output.id])
+        browser = BrowserExecutor(store)
+        selected = [
+            job.id for job in matching if postings.get(job.id, {}).get("url")
+            and browser.supports(postings[job.id]["url"])
+        ]
+        store.put(run_id, "shortlist", {
+            "job_ids": selected,
+            "needs_review_job_ids": [],
+        }, "ADK.supervisor", [result.output.id])
+        owner = store.owner_of(run_id)
+        if request.source == 'pool' and owner and not request.ranking_only:
             pool = JobPool(store)
-            settings = pool.settings()
-            if settings and settings['payload'].get('prepare_applications') and settings['payload']['profile']==request.profile.model_dump():
+            settings = pool.settings(owner)
+            if (settings and settings['payload'].get('prepare_applications')
+                    and settings['payload']['profile'] == request.profile.model_dump()):
+                from careerpilot.notifications import ask_eligibility_questions
+
                 for match in matches.matches:
-                    if match.eligibility == 'eligible':
-                        pool.enqueue(run_id,match.job_id,request.profile.email)
+                    job = by_id[match.job_id]
+                    destination = postings.get(job.id, {}).get('url')
+                    if (destination and browser.supports(destination)
+                            and has_automatic_fit(request.profile, job, match, role_scores.get(job.id, 0))):
+                        ask_eligibility_questions(store, run_id, job, evidence, destination)
+                for job_id in selected:
+                    pool.enqueue(run_id, job_id, request.profile.email)
         store.set_status(run_id,"completed")
         yield Event(author=self.name, content=types.Content(parts=[types.Part(text=json.dumps({"run_id":run_id,"status":"completed"}))]))
 

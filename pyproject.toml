@@ -14,6 +14,7 @@ control = ["fastapi>=0.115", "uvicorn", "httpx", "google-adk==1.18.0", "a2a-sdk=
 research = ["crewai[google-genai]==1.15.28", "a2a-sdk==0.3.26", "uvicorn", "psycopg[binary]", "python-dotenv>=1,<2"]
 discovery = ["python-jobspy==1.4.1"]
 browser = ["playwright==1.64.1"]
+evaluation = ["matplotlib>=3.9,<4"]
 test = ["pytest", "httpx"]
 
 [tool.setuptools.packages.find]

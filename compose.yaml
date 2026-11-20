@@ -39,7 +39,6 @@ services:
     environment:
       CP_DATABASE_URL: postgresql+psycopg://careerpilot:${CP_DB_PASSWORD:?Required}@database:5432/careerpilot
       CP_SERVICE_TOKEN: ${CP_SERVICE_TOKEN:?Required}
-      CP_API_TOKEN: ${CP_API_TOKEN:?Run python scripts/configure.py first}
       CP_RESEARCH_URL: http://research:9001/
       CP_INFERENCE: fixture
     ports:

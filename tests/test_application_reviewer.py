@@ -268,3 +268,70 @@ def test_no_application_questions_means_no_speculative_draft(setup):
     assert report['status']=='needs_input' and calls==[]
     assert report['reviews'][0]['findings'][0]['code']=='form_not_inspected'
     assert not store.get_kind(run,'application_questions')
+
+
+def test_reviewer_generation_schema_limits_citations_to_supplied_artifacts(monkeypatch):
+    pytest.importorskip('google.adk')
+    from google.adk.runners import Runner
+    from google.adk.events import Event
+    from google.genai import types
+    from careerpilot.agents.application_reviewer import model_review
+
+    async def responses(self, **kwargs):
+        schema = self.agent.generate_content_config.response_json_schema
+        citations = schema['$defs']['Finding']['properties']['evidence_refs']
+        assert citations['minItems'] == 1
+        assert citations['items']['enum'] == ['profile-artifact', 'questions-artifact']
+        yield Event(author=self.agent.name, content=types.Content(role='model', parts=[types.Part(
+            text='{"decision":"needs_input","findings":[{"code":"missing_fact",'
+                 '"field":"authorization","message":"Ask the candidate.",'
+                 '"evidence_refs":["profile-artifact","questions-artifact"],'
+                 '"disposition":"needs_input"}]}')]))
+
+    monkeypatch.setattr(Runner, 'run_async', responses)
+    result = asyncio.run(model_review({'input_refs': [
+        {'id': 'profile-artifact'}, {'id': 'questions-artifact'}]}, 'test-model', lambda e: None))
+    assert result.decision == 'needs_input'
+    # Per-request constraints must not mutate the shared Pydantic contract.
+    assert 'enum' not in ReviewResult.model_json_schema()['$defs']['Finding']['properties']['evidence_refs']['items']
+
+
+@pytest.mark.parametrize('failure,recover,expected_attempts', [('transient', True, 2),
+    ('transient', False, 2), ('invalid', False, 1)])
+def test_product_ranking_retry_is_bounded_and_preserves_discovery(setup, monkeypatch, failure, recover, expected_attempts):
+    pytest.importorskip('google.adk')
+    from sqlalchemy import update
+    from careerpilot.store import runs
+    from careerpilot.agents.supervisor import run_workflow
+    store, run, profile, jobs, *_ = setup
+    with store.engine.begin() as connection:
+        connection.execute(update(runs).where(runs.c.id == run).values(request={
+            'profile': profile.model_dump(), 'source': 'fixtures', 'architecture': 'sequential'}))
+    tool_calls = []
+    async def tool(server, name, arguments, *args):
+        tool_calls.append(name)
+        return arguments['profile'] if name == 'validate_profile' else jobs.model_dump()
+    remote, calls = remote_for(setup)
+    attempts = []
+    class Overloaded(Exception):
+        code = 503
+    async def ranking(request, database):
+        attempts.append(request)
+        if len(attempts) == 1 or not recover:
+            raise Overloaded() if failure == 'transient' else ValueError('invalid evidence')
+        return await remote(request, database)
+    monkeypatch.setattr('careerpilot.agents.supervisor.call_tool', tool)
+    monkeypatch.setattr('careerpilot.agents.supervisor.delegate', ranking)
+    if recover:
+        asyncio.run(run_workflow(store, run))
+        assert store.run(run)['status'] == 'completed'
+        assert store.get_kind(run, 'shortlist')
+    else:
+        with pytest.raises(Overloaded if failure == 'transient' else ValueError):
+            asyncio.run(run_workflow(store, run))
+        assert store.run(run)['status'] == 'failed'
+    assert len(attempts) == expected_attempts
+    # Setup already committed discovery; retries must reuse those exact artifacts.
+    assert tool_calls == []
+    assert store.get_kind(run, 'profile')[1] == setup[4]
+    assert store.get_kind(run, 'jobs')[1] == setup[5]

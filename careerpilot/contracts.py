@@ -71,6 +71,8 @@ class Match(Contract):
     missing_skills: list[str]
     reasons: list[str]
     evidence_refs: list[str]
+    evidence_coverage: int | None = Field(default=None, ge=0, le=100)
+    mandatory_checks: list[str] = Field(default_factory=list)
 
 
 class MatchBatch(Contract):

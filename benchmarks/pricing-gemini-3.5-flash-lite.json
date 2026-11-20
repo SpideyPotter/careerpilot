@@ -1,0 +1,10 @@
+{
+  "models": ["gemini/gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
+  "source": "https://ai.google.dev/gemini-api/docs/pricing",
+  "retrieved_at": "2026-11-19",
+  "tier": "Standard paid text API, USD per million tokens",
+  "input_usd_per_million": 0.30,
+  "cached_input_usd_per_million": 0.03,
+  "output_usd_per_million": 2.50,
+  "notes": "Output includes thinking. Paid-tier equivalent estimate only; account billing and free-tier eligibility unknown. No explicit cache storage or grounding is used."
+}

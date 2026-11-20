@@ -9,3 +9,8 @@ data/
 dist/
 .python/
 resume/
+
+# local archives and agent worktrees
+*.tar
+*.tar.gz
+.claude/

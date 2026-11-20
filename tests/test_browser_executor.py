@@ -124,3 +124,45 @@ def test_duplicate_submission_intent_is_durable(tmp_path):
     second=Store(database)
     with pytest.raises(Conflict):claim_submission(second,'same-candidate-and-job','attempt-two')
     second.engine.dispose()
+
+
+def test_employer_validation_error_is_not_a_submission(portal,tmp_path,monkeypatch):
+    pytest.importorskip('playwright.async_api')
+    origin,handler=portal
+    monkeypatch.setenv('CP_ENABLE_BROWSER_SUBMIT','1')
+    async def run():
+        from careerpilot.browser.ledger import claim_submission, intents
+        store=Store('sqlite:///'+str(tmp_path/'test.db'));rid=store.create_run({})
+        executor=BrowserExecutor(store,[origin],tmp_path/'browser',mock_origins=[origin])
+        try:
+            first=await executor.open(rid,origin);sid=first['session_id'];page=executor.sessions[sid]['page']
+            await page.set_content('''<p>* indicates a required field</p><button data-automation-id="submit-button" onclick="document.querySelector('#err').style.display='block'">Submit</button><p id="err" style="display:none">Resume/CV is required.</p>''')
+            prepared=await executor.prepare(rid,sid)
+            from careerpilot.contracts import ArtifactRef
+            approval=approve_snapshot(store,rid,ArtifactRef.model_validate(prepared['snapshot_ref']))
+            outcome=await executor.submit(rid,sid,approval['approval_id'])
+            assert outcome['status']=='not_submitted' and outcome['errors']==['Resume/CV is required.']
+            assert handler.submissions==0
+            with store.engine.connect() as connection:
+                assert connection.execute(intents.select()).first() is None  # the job can be applied to again
+        finally:await executor.shutdown();store.engine.dispose()
+    asyncio.run(run())
+
+
+def test_emailed_security_code_step_is_not_a_submission(portal,tmp_path,monkeypatch):
+    pytest.importorskip('playwright.async_api')
+    origin,handler=portal
+    monkeypatch.setenv('CP_ENABLE_BROWSER_SUBMIT','1')
+    async def run():
+        store=Store('sqlite:///'+str(tmp_path/'test.db'));rid=store.create_run({})
+        executor=BrowserExecutor(store,[origin],tmp_path/'browser',mock_origins=[origin])
+        try:
+            first=await executor.open(rid,origin);sid=first['session_id'];page=executor.sessions[sid]['page']
+            await page.set_content('''<button data-automation-id="submit-button" onclick="document.querySelector('#code').style.display='block'">Submit</button><p id="code" style="display:none">A verification code was sent to person@example.test. To submit your application, enter the 8-character code to confirm you're a human.</p>''')
+            prepared=await executor.prepare(rid,sid)
+            from careerpilot.contracts import ArtifactRef
+            approval=approve_snapshot(store,rid,ArtifactRef.model_validate(prepared['snapshot_ref']))
+            outcome=await executor.submit(rid,sid,approval['approval_id'])
+            assert outcome['status']=='not_submitted' and 'security code' in outcome['errors'][0]
+        finally:await executor.shutdown();store.engine.dispose()
+    asyncio.run(run())

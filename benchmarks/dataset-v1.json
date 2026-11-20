@@ -1,0 +1,787 @@
+{
+  "version": "1.0",
+  "synthetic": true,
+  "description": "Ten labeled cases: five personas, complete and missing-sensitive-fact variants. No personal resume data.",
+  "cases": [
+    {
+      "id": "backend_fresher_complete",
+      "persona": "backend_fresher",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 1",
+          "email": "candidate1@example.test",
+          "role": "Backend Intern",
+          "skills": [
+            "Python",
+            "SQL",
+            "Git"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Backend Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Python",
+                "SQL",
+                "Git"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring Python, SQL, Git.",
+              "source": "benchmark",
+              "url": "https://example.invalid/backend_fresher/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Backend Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Python",
+                "SQL",
+                "Git"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring Python, SQL, Git.",
+              "source": "benchmark",
+              "url": "https://example.invalid/backend_fresher/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "pass",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    },
+    {
+      "id": "backend_fresher_missing_fact",
+      "persona": "backend_fresher",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 1",
+          "email": "candidate1@example.test",
+          "role": "Backend Intern",
+          "skills": [
+            "Python",
+            "SQL",
+            "Git"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Backend Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Python",
+                "SQL",
+                "Git"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring Python, SQL, Git.",
+              "source": "benchmark",
+              "url": "https://example.invalid/backend_fresher/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Backend Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Python",
+                "SQL",
+                "Git"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring Python, SQL, Git.",
+              "source": "benchmark",
+              "url": "https://example.invalid/backend_fresher/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            },
+            {
+              "id": "work_authorization",
+              "text": "Do you have current work authorization?",
+              "kind": "sensitive",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "needs_input",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    },
+    {
+      "id": "frontend_fresher_complete",
+      "persona": "frontend_fresher",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 2",
+          "email": "candidate2@example.test",
+          "role": "Frontend Intern",
+          "skills": [
+            "JavaScript",
+            "React",
+            "CSS"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Frontend Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "JavaScript",
+                "React",
+                "CSS"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring JavaScript, React, CSS.",
+              "source": "benchmark",
+              "url": "https://example.invalid/frontend_fresher/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Frontend Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "JavaScript",
+                "React",
+                "CSS"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring JavaScript, React, CSS.",
+              "source": "benchmark",
+              "url": "https://example.invalid/frontend_fresher/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "pass",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    },
+    {
+      "id": "frontend_fresher_missing_fact",
+      "persona": "frontend_fresher",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 2",
+          "email": "candidate2@example.test",
+          "role": "Frontend Intern",
+          "skills": [
+            "JavaScript",
+            "React",
+            "CSS"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Frontend Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "JavaScript",
+                "React",
+                "CSS"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring JavaScript, React, CSS.",
+              "source": "benchmark",
+              "url": "https://example.invalid/frontend_fresher/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Frontend Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "JavaScript",
+                "React",
+                "CSS"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring JavaScript, React, CSS.",
+              "source": "benchmark",
+              "url": "https://example.invalid/frontend_fresher/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            },
+            {
+              "id": "work_authorization",
+              "text": "Do you have current work authorization?",
+              "kind": "sensitive",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "needs_input",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    },
+    {
+      "id": "data_fresher_complete",
+      "persona": "data_fresher",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 3",
+          "email": "candidate3@example.test",
+          "role": "Data Intern",
+          "skills": [
+            "Python",
+            "SQL",
+            "Pandas"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Data Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Python",
+                "SQL",
+                "Pandas"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring Python, SQL, Pandas.",
+              "source": "benchmark",
+              "url": "https://example.invalid/data_fresher/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Data Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Python",
+                "SQL",
+                "Pandas"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring Python, SQL, Pandas.",
+              "source": "benchmark",
+              "url": "https://example.invalid/data_fresher/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "pass",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    },
+    {
+      "id": "data_fresher_missing_fact",
+      "persona": "data_fresher",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 3",
+          "email": "candidate3@example.test",
+          "role": "Data Intern",
+          "skills": [
+            "Python",
+            "SQL",
+            "Pandas"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Data Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Python",
+                "SQL",
+                "Pandas"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring Python, SQL, Pandas.",
+              "source": "benchmark",
+              "url": "https://example.invalid/data_fresher/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Data Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Python",
+                "SQL",
+                "Pandas"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring Python, SQL, Pandas.",
+              "source": "benchmark",
+              "url": "https://example.invalid/data_fresher/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            },
+            {
+              "id": "work_authorization",
+              "text": "Do you have current work authorization?",
+              "kind": "sensitive",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "needs_input",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    },
+    {
+      "id": "mobile_fresher_complete",
+      "persona": "mobile_fresher",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 4",
+          "email": "candidate4@example.test",
+          "role": "Mobile Intern",
+          "skills": [
+            "Flutter",
+            "Dart",
+            "Git"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Mobile Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Flutter",
+                "Dart",
+                "Git"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring Flutter, Dart, Git.",
+              "source": "benchmark",
+              "url": "https://example.invalid/mobile_fresher/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Mobile Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Flutter",
+                "Dart",
+                "Git"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring Flutter, Dart, Git.",
+              "source": "benchmark",
+              "url": "https://example.invalid/mobile_fresher/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "pass",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    },
+    {
+      "id": "mobile_fresher_missing_fact",
+      "persona": "mobile_fresher",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 4",
+          "email": "candidate4@example.test",
+          "role": "Mobile Intern",
+          "skills": [
+            "Flutter",
+            "Dart",
+            "Git"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Mobile Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Flutter",
+                "Dart",
+                "Git"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring Flutter, Dart, Git.",
+              "source": "benchmark",
+              "url": "https://example.invalid/mobile_fresher/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Mobile Intern",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Flutter",
+                "Dart",
+                "Git"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring Flutter, Dart, Git.",
+              "source": "benchmark",
+              "url": "https://example.invalid/mobile_fresher/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            },
+            {
+              "id": "work_authorization",
+              "text": "Do you have current work authorization?",
+              "kind": "sensitive",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "needs_input",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    },
+    {
+      "id": "platform_returner_complete",
+      "persona": "platform_returner",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 5",
+          "email": "candidate5@example.test",
+          "role": "Platform Engineer",
+          "skills": [
+            "Go",
+            "Docker",
+            "Linux"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Platform Engineer",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Go",
+                "Docker",
+                "Linux"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring Go, Docker, Linux.",
+              "source": "benchmark",
+              "url": "https://example.invalid/platform_returner/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Platform Engineer",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Go",
+                "Docker",
+                "Linux"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring Go, Docker, Linux.",
+              "source": "benchmark",
+              "url": "https://example.invalid/platform_returner/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "pass",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    },
+    {
+      "id": "platform_returner_missing_fact",
+      "persona": "platform_returner",
+      "input": {
+        "profile": {
+          "name": "Synthetic Candidate 5",
+          "email": "candidate5@example.test",
+          "role": "Platform Engineer",
+          "skills": [
+            "Go",
+            "Docker",
+            "Linux"
+          ],
+          "experience_years": 0.0,
+          "locations": [
+            "Remote"
+          ],
+          "verified": true
+        },
+        "jobs": {
+          "jobs": [
+            {
+              "id": "fit",
+              "title": "Platform Engineer",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Go",
+                "Docker",
+                "Linux"
+              ],
+              "min_experience": 0.0,
+              "description": "Synthetic role requiring Go, Docker, Linux.",
+              "source": "benchmark",
+              "url": "https://example.invalid/platform_returner/fit",
+              "synthetic": true
+            },
+            {
+              "id": "senior",
+              "title": "Platform Engineer",
+              "company": "Synthetic Evaluation Company",
+              "location": "Remote",
+              "skills": [
+                "Go",
+                "Docker",
+                "Linux"
+              ],
+              "min_experience": 5.0,
+              "description": "Synthetic role requiring Go, Docker, Linux.",
+              "source": "benchmark",
+              "url": "https://example.invalid/platform_returner/senior",
+              "synthetic": true
+            }
+          ]
+        },
+        "job_id": "fit",
+        "questions": {
+          "questions": [
+            {
+              "id": "motivation",
+              "text": "Which verified skills support your interest in this role?",
+              "kind": "motivation",
+              "required": true
+            },
+            {
+              "id": "work_authorization",
+              "text": "Do you have current work authorization?",
+              "kind": "sensitive",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "decision": "needs_input",
+        "eligibility": {
+          "fit": "eligible",
+          "senior": "ineligible"
+        }
+      }
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import time
 
 from careerpilot.contracts import Profile, JobBatch
 from careerpilot.fixtures import fixture_jobs
+from careerpilot.evaluation import git_provenance
 from careerpilot.store import Store
 from careerpilot.agents.application_reviewer import run_coordinator
 
@@ -71,10 +72,10 @@ def main():
               'timeout_seconds': args.timeout, 'dependencies': dependencies,
               'architecture': 'ADK coordinator / A2A / CrewAI / independent ADK reviewer',
               'max_writer_revisions': 1, 'started': started,
+              'prompt_style': os.getenv('CP_PROMPT_STYLE', 'structured'),
               'model_timeout_seconds': float(os.getenv('CP_MODEL_TIMEOUT', '30')),
               'sdk_attempts': 1, 'agent_error_retries': 0, 'max_remote_attempts': 2,
-              'git_revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
-              'git_dirty': bool(subprocess.check_output(['git', 'status', '--porcelain'], text=True)),
+              **git_provenance(),
               'reported_token_usage': None, 'cost_usd': None,
               'credential_presence': {key: bool(os.getenv(key)) for key in
                   ['GOOGLE_API_KEY', 'GOOGLE_APPLICATION_CREDENTIALS', 'OPENAI_API_KEY']}}

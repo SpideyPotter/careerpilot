@@ -1,4 +1,5 @@
 """Shared model configuration with explicit, bounded provider requests."""
+import re
 import os
 
 
@@ -36,14 +37,31 @@ def crew_model_options(model):
 
 def safe_model_error(exc):
     """Return actionable classifications without leaking provider messages or keys."""
+    progress = getattr(exc, "assessment_progress", None)
+    if progress:
+        return {"error_type": type(exc).__name__, "provider_error_code": None, "retryable": True, **progress}
     code = getattr(exc, "code", None)
     if not isinstance(code, int):
         response = getattr(exc, "response", None)
         code = getattr(response, "status_code", None)
     reason = {400: "invalid_model_request", 401: "authentication_failed", 403: "permission_denied",
-              404: "model_not_found", 429: "rate_limited", 500: "provider_error",
+              404: "model_not_found", 413: "request_too_large", 429: "rate_limited", 500: "provider_error",
               502: "provider_unavailable", 503: "provider_overloaded", 504: "provider_timeout"}.get(code)
     if reason is None:
         reason = "request_timeout" if "timeout" in type(exc).__name__.lower() else "execution_failed"
-    return {"error_type": type(exc).__name__, "provider_error_code": code if isinstance(code, int) else None,
-            "reason": reason, "retryable": code in {429, 500, 502, 503, 504} or reason == "request_timeout"}
+    detail = {"error_type": type(exc).__name__, "provider_error_code": code if isinstance(code, int) else None,
+              "reason": reason, "retryable": code in {429, 500, 502, 503, 504} or reason == "request_timeout"}
+    wait = retry_after(str(exc)) if code == 429 else None
+    if wait:
+        detail["retry_after"] = wait
+    return detail
+
+
+def retry_after(text):
+    """Seconds the provider asked us to wait, e.g. 'retry in 15h12m48.5s' or "retryDelay': '54s'"."""
+    found = re.search(r"(?:retry|try again) in ((?:\d+h)?(?:\d+m)?(?:[\d.]+s)?)", text) or re.search(r"retryDelay\W+([\d.]+s)", text)
+    if not found or not found.group(1):
+        return None
+    parts = {unit: value for value, unit in re.findall(r"([\d.]+)([hms])", found.group(1))}
+    seconds = float(parts.get("h", 0)) * 3600 + float(parts.get("m", 0)) * 60 + float(parts.get("s", 0))
+    return min(seconds, 2 * 86400) or None
