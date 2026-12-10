@@ -14,7 +14,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: python -m pip install '.[test]' fastapi 'mcp>=1.12,<2' pypdf
+      - run: python -m pip install '.[test,browser]' fastapi 'mcp>=1.12,<2' pypdf
+      - run: python -m playwright install --with-deps chromium
       - run: python -m pytest -q
   integration:
     runs-on: ubuntu-latest
