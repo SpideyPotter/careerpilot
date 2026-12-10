@@ -43,7 +43,7 @@ def locate_research_python(requested=None):
 
 
 @contextmanager
-def local_services(research_python, inference, origin=None):
+def local_services(research_python, inference, origin=None, *, personal=False):
     from careerpilot.job_pool import JobPool
     from careerpilot.store import Store
 
@@ -61,6 +61,7 @@ def local_services(research_python, inference, origin=None):
             "CP_RESEARCH_URL": f"http://127.0.0.1:{research_port}/",
             "OTEL_SDK_DISABLED": "true",
             "CP_ENV": "development",
+            "CP_PERSONAL_WORKSPACE": "1" if personal else "0",
             "CP_FORM_ALLOWED_ORIGINS": origin or "",
             "CP_FORM_TEST_MODE": "1" if origin else "0",
             "CP_FORM_MOCK_ORIGIN": origin or "",
@@ -141,6 +142,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--research-python', type=Path)
     parser.add_argument('--inference', choices=['fixture','model'], default='fixture')
+    parser.add_argument('--personal', action='store_true', help='Check the local workspace without accounts')
     args = parser.parse_args()
     if args.inference == 'model':
         from careerpilot.model_config import load_model_environment
@@ -154,11 +156,18 @@ def main():
 
     from careerpilot.browser.mock_portal import portal
 
-    with portal() as (origin, handler), local_services(research_python, args.inference, origin) as (client, store):
-        assert client.get('/').status_code==200
+    with portal() as (origin, handler), local_services(research_python, args.inference, origin, personal=args.personal) as (client, store):
+        assert client.get('/', follow_redirects=True).status_code==200
         assert client.get('/static/app.js').status_code==200
-        assert client.get('/api/runs').status_code == 401
-        owner = sign_in(client, store, 'smoke@example.test')
+        if args.personal:
+            assert client.get('/api/session').json()['personal']
+            assert client.get('/api/runs').json() == []
+            assert client.post('/api/accounts', json={}).status_code == 404
+            assert client.get('/api/runs', headers={'Host': 'other.test'}).status_code == 403
+            owner = 'local-owner'
+        else:
+            assert client.get('/api/runs').status_code == 401
+            owner = sign_in(client, store, 'smoke@example.test')
         extracted=client.post('/api/resume/extract',json={'content_base64':base64.b64encode(fixture_pdf()).decode()})
         extracted.raise_for_status()
         assert 'Python and SQL' in extracted.json()['text'] and extracted.json()['verified'] is False
@@ -199,10 +208,11 @@ def main():
         report=client.get('/api/runs/'+run_id+'/report').json()
         assert len(report['matches'])==7
         assert report['inference']==args.inference
-        client.post('/api/logout', json={}).raise_for_status()
-        sign_in(client, store, 'other-smoke@example.test')
-        assert client.get('/api/runs').json() == []
-        assert client.get('/api/runs/' + run_id).status_code == 404
+        if not args.personal:
+            client.post('/api/logout', json={}).raise_for_status()
+            sign_in(client, store, 'other-smoke@example.test')
+            assert client.get('/api/runs').json() == []
+            assert client.get('/api/runs/' + run_id).status_code == 404
         print(json.dumps({'result':'PASS','frameworks':['Google ADK','CrewAI'],'transport':'A2A 0.3','mcp_servers':2,'jobs_after_deduplication':7,'audit_events':len(result['events']),'browser_submission':'controlled portal; approved, receipt observed, duplicate blocked','employer_submissions':0,'inference':args.inference,'crew_model':os.getenv('CP_CREW_MODEL') if args.inference=='model' else None},indent=2))
 
 

@@ -546,7 +546,7 @@ class BrowserExecutor:
     @application_feedback
     async def submit(self, run_id, sid, approval_id, *, automatic=False):
         state = self.state(run_id, sid)
-        if not automatic and os.getenv('CP_ENABLE_BROWSER_SUBMIT') != '1':
+        if os.getenv('CP_ENABLE_BROWSER_SUBMIT') != '1':
             raise Conflict('Browser submission kill switch is enabled')
         saved = state['snapshot']
         if saved is None:

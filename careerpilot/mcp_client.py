@@ -11,7 +11,10 @@ async def call_tool(server, tool, arguments, store=None, run_id="system"):
     if server not in {"jobs", "documents"}: raise ValueError("Unknown MCP server")
     started = time.perf_counter()
     # Pass only process/runtime variables, never provider or application secrets.
-    env = {k:v for k,v in os.environ.items() if k in {"PATH","HOME","PYTHONPATH","SYSTEMROOT","LANG","SSL_CERT_FILE","SSL_CERT_DIR"}}
+    allowed = {"PATH", "HOME", "PYTHONPATH", "SYSTEMROOT", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR"}
+    if server == "jobs":
+        allowed.update({"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"})
+    env = {k: v for k, v in os.environ.items() if k in allowed}
     params = StdioServerParameters(command=sys.executable, args=["-m",f"careerpilot.mcp_servers.{server}"], env=env)
     try:
         async with asyncio.timeout(75):

@@ -30,18 +30,44 @@ def workspace():
     return {'profile':{'name':'Alex','email':'a@example.test','role':'Intern','skills':['Python'],'experience_years':0.0,'locations':['Hyderabad'],'verified':True},'search':{'search_term':'software intern','location':'Hyderabad'},'collection_enabled':True,'interval_seconds':300,'prepare_applications':True}
 
 
-def test_collection_is_scheduled_and_creates_pool_assessment(tmp_path):
+def test_collection_is_scheduled_and_creates_pool_assessment(tmp_path, monkeypatch):
     store = Store('sqlite:///' + str(tmp_path / 'pool.db'))
     pool = JobPool(store)
-    pool.save_workspace(workspace(), user_id='candidate')
+    settings = workspace()
+    settings['search']['sites'] = ['remotive']
+    pool.save_workspace(settings, user_id='candidate')
     pool.observe([job()])
+    board_job = job().model_copy(update={
+        'id': 'board', 'source': 'remotive', 'url': 'https://remotive.com/jobs/example',
+    })
+    calls = []
+
+    async def search(server, tool, args):
+        calls.append(args)
+        assert (server, tool) == ('jobs', 'search_jobspy')
+        assert args['search']['sites'] == ['remotive']
+        assert args['search']['location'] == 'Hyderabad'
+        return {'jobs': [board_job.model_dump()], 'source_errors': {'remotive': 'Partial results'}}
+
+    monkeypatch.setattr('careerpilot.pool_service.call_tool', search)
     asyncio.run(collect_once(store, 'candidate'))
     asyncio.run(collect_once(store, 'candidate'))
+    assert len(calls) == 1
     runs = store.list_runs('candidate')
     assert len(runs) == 1
     assert runs[0]['request']['source'] == 'pool'
-    assert store.get_kind(runs[0]['id'], 'jobs')[0]['jobs'][0]['id'] == 'j'
+    assert {item['id'] for item in store.get_kind(runs[0]['id'], 'jobs')[0]['jobs']} == {'j', 'board'}
     assert pool.settings('candidate')['next_collection'] > runs[0]['created']
+    assert 'remotive' in pool.settings('candidate')['error']
+    scope = pool.workspace_scope('candidate')
+    rows = pool.public_offers(scope=scope)
+    offer = next(row for row in rows if row['payload']['id'] == 'board')
+    assert pool.public_description(offer['id'], scope=scope) == board_job.description
+    with pytest.raises(KeyError):
+        pool.public_description(offer['id'])
+    settings['search']['sites'] = ['jobicy']
+    pool.save_workspace(settings, user_id='candidate')
+    assert [row['payload']['id'] for row in pool.public_offers(scope=pool.workspace_scope('candidate'))] == ['j']
 
 
 def test_source_failure_keeps_pool_and_schedules_retry(tmp_path, monkeypatch):

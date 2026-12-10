@@ -8,9 +8,12 @@ from pydantic import Field
 from careerpilot.contracts import Contract, RunRequest, Job, JobBatch
 
 
+SearchSite = Literal['linkedin', 'indeed', 'naukri', 'remotive', 'jobicy', 'arbeitnow',
+                     'razorpay', 'freshworks', 'himalayas_india']
+
+
 class SearchQuery(Contract):
-    sites: list[Literal['linkedin', 'indeed', 'naukri', 'remotive', 'jobicy', 'arbeitnow',
-                        'razorpay', 'freshworks', 'himalayas_india']] = Field(
+    sites: list[SearchSite] = Field(
         default_factory=lambda: ['indeed', 'naukri', 'razorpay', 'freshworks', 'himalayas_india'], min_length=1, max_length=9)
     search_term: str = Field(min_length=2, max_length=200)
     location: str = Field(min_length=2, max_length=150)

@@ -1,6 +1,7 @@
 """Backend collection, matching and application preparation from the offer pool."""
 import asyncio
 import logging
+import os
 import re
 import time
 from pathlib import Path
@@ -8,9 +9,10 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import Field,model_validator
 from careerpilot.contracts import Contract,Profile,Job,JobBatch,MatchBatch
-from careerpilot.discovery import SearchQuery
+from careerpilot.discovery import SearchQuery, SearchResult
 from careerpilot.application_workflow import CandidateEvidence,official_destination,prepare_actual_application,require_application_eligibility
-from careerpilot.job_pool import JobPool
+from careerpilot.job_pool import JobPool, search_scope
+from careerpilot.mcp_client import call_tool
 from careerpilot.store import Conflict
 
 
@@ -69,16 +71,36 @@ async def collect_once(store, user_id):
     if not saved:
         return
     settings = WorkspaceSettings.model_validate(saved['payload'])
-    if not settings.collection_enabled or not pool.claim_collection(user_id=user_id):
+    if not settings.collection_enabled or not pool.claim_collection(
+        user_id=user_id, expected_update=saved['updated']
+    ):
         return
+    error = None
     try:
+        result = SearchResult.model_validate(
+            await call_tool('jobs', 'search_jobspy', {'search': settings.search.model_dump()})
+        )
+        pool.observe([job for job in result.jobs if not job.synthetic],
+                     scope=search_scope(user_id, settings.search))
+        if result.source_errors:
+            error = 'Search sources unavailable: ' + ', '.join(sorted(result.source_errors))
+    except Exception:
+        logging.exception('Selected job sources could not be refreshed')
+        error = 'Selected job sources could not be refreshed.'
+    try:
+        current = pool.settings(user_id)
+        if not current or current['updated'] != saved['updated']:
+            return
         try:
             create_pool_assessment(store, user_id, settings)
         except Conflict:
             pass
-        pool.finish_collection(settings.interval_seconds, user_id=user_id)
-    except Exception as exc:
-        pool.finish_collection(settings.interval_seconds, type(exc).__name__, user_id=user_id)
+    except Exception:
+        logging.exception('Job assessment could not be scheduled')
+        error = 'Job assessment could not be scheduled.'
+    finally:
+        pool.finish_collection(settings.interval_seconds, error, user_id=user_id,
+                               expected_update=saved['updated'])
 
 
 def create_pool_assessment(store, user_id, settings):
@@ -90,7 +112,8 @@ def create_pool_assessment(store, user_id, settings):
             .limit(1)).first()
         if outstanding:
             raise Conflict('An assessment is already in progress')
-    active = [Job.model_validate(row['payload']) for row in JobPool(store).public_offers()
+    active = [Job.model_validate(row['payload']) for row in JobPool(store).public_offers(
+        scope=search_scope(user_id, settings.search))
               if row['status'] == 'active']
     if not active:
         raise Conflict('There are no active shared listings to assess')
@@ -366,7 +389,8 @@ async def prepare_next(store,browser,verify=verify_posting_active):
                 if form['findings'] or form.get('handoff'):
                     break
                 if form['can_submit']:
-                    if (settings['payload'].get('auto_submit') and settings['payload'].get('collection_enabled')
+                    if (os.getenv('CP_ENABLE_BROWSER_SUBMIT') == '1'
+                            and settings['payload'].get('auto_submit') and settings['payload'].get('collection_enabled')
                             and not store.run(run_id)['request'].get('ranking_only')):
                         from careerpilot.contracts import ArtifactRef
                         from careerpilot.browser.ledger import approve_snapshot
@@ -434,9 +458,9 @@ def record_lifecycles(store, pool):
     """Persist each account's pre-queue role states even when nobody is viewing them."""
     from careerpilot.lifecycle import role_progress
 
-    offers = pool.public_offers()
     for saved in pool.workspaces():
         try:
+            offers = pool.public_offers(scope=pool.workspace_scope(saved['id']))
             role_progress(pool, saved['id'], offers, pool.applications(saved['id']))
         except Exception:
             logging.exception('Lifecycle recording failed')

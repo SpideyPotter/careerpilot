@@ -36,10 +36,10 @@ async function refreshOfferPool(){
   const collecting=state&&state.lease_until>Date.now()/1000,enabled=state?.payload.collection_enabled;
   const next=state?new Date(state.next_collection*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
   $('#pool-status').textContent=!state?'Shared employer listings. Sign in to see your fit assessments.'
-   :!enabled?'Your assessments are paused. Employer listings continue to update.'
-   :collecting?'Checking whether a new assessment is due…'
-   :state.error?'The last assessment check failed. Next check at '+next+'.'
-   :'Employer listings update automatically. Next assessment check at '+next+'.';
+   :!enabled?'Your selected searches and assessments are paused. Employer listings continue to update.'
+   :collecting?'Searching your selected sources and scheduling assessments…'
+   :state.error?state.error+' Next check at '+next+'.'
+   :'Employer listings and selected sources update automatically. Next check at '+next+'.';
   $('#pool-status').dataset.state=state?.error?'error':collecting?'working':!enabled?'paused':'ready';
   const toggle=$('#collection-toggle');toggle.disabled=!state;toggle.textContent=enabled?'Pause assessments':'Resume assessments';
   offerData=result;if(signedIn)await refresh();renderOffers();updateOverview();renderApplicationQueue();
@@ -52,7 +52,7 @@ function updateOverview(){
  $('#nav-count').textContent=offerData.applications.length+(current?.applications?.length||0);
  const saved=workspaceState?.payload,enabled=saved?.collection_enabled;
  $('#overview-title').textContent=!saved?'Browse shared jobs':!enabled?'Your assessments are paused':fresh.length?'Your collected jobs are ready':'Your search is set up';
- $('#overview-copy').textContent=!saved?'Browse jobs or sign in to save your resume and get fit assessments.':!enabled?'Resume assessments from Jobs whenever you are ready.':fresh.length?fresh.length+' fresh listings from employer careers pages.':'CareerPilot checks employer careers pages in the background.';
+ $('#overview-copy').textContent=!saved?'Save your résumé and search preferences to get fit assessments.':!enabled?'Resume assessments from Jobs whenever you are ready.':fresh.length?fresh.length+' fresh listings.':'CareerPilot checks employer careers pages and your selected sources in the background.';
  const action=$('#hero-start');action.textContent='Browse jobs →';action.dataset.next='search';
  const checklist=$('#overview-checklist');checklist.replaceChildren();
  if(saved)for(const text of ['Profile saved',enabled?'Assessments on':'Assessments paused'])checklist.append(node('span','setup-check',text));

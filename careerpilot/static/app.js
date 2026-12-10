@@ -76,7 +76,10 @@ accountButton.onclick=async()=>{
 $('#resume-file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;if(file.size>2000000){setTimeout(()=>{profileForm.removeAttribute('aria-busy');profileForm.querySelector('[type=submit]').disabled=false;updateProfileStatus('Choose a PDF under 2 MB.');},0);return toast('Choose a PDF under 2 MB.');}try{toast('Extracting PDF text through the document MCP server…');const content=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});const result=await api('/api/resume/extract','POST',{content_base64:content});profileResumeDocument=content;$('#resume-text').value=result.text;workspaceHydrated=true;const form=$('#profile-form');const filled=[];for(const [key,value] of Object.entries(result.profile_fields||{})){if(form.elements[key]){form.elements[key].value=value;filled.push(key.replaceAll('_',' '));}}if(result.profile_fields&&!Object.hasOwn(result.profile_fields,'experience_years'))form.elements.experience_years.value='';form.elements.verified.checked=false;profileDirty=true;updateProfileStatus(filled.length?'Resume imported. Review the filled fields, set preferences, and confirm.':'No profile fields could be extracted. Enter the details manually.');toast(filled.length?'Resume filled: '+filled.join(', ')+'. Review the fields and confirm before saving.':'Text extracted. Check and complete the profile fields before saving.');}catch(err){toast(err.message);updateProfileStatus('Resume import failed. Try another PDF or enter your details manually.');}finally{$('#profile-form').removeAttribute('aria-busy');$('#profile-form').querySelector('[type=submit]').disabled=false;}});
 document.addEventListener('DOMContentLoaded',async()=>{
  try{
-  await api('/api/session');signedIn=true;accountButton.textContent='Sign out';
+  const session=await api('/api/session');
+  signedIn=true;
+  accountButton.hidden=Boolean(session.personal);
+  if(!session.personal)accountButton.textContent='Sign out';
   await Promise.all([refresh(),refreshOfferPool(),refreshNotifications()]);
   window.dispatchEvent(new Event('workspace-unlocked'));
  }catch(error){if(error.status!==401 && error.message!=='Sign-in required')toast(error.message);}

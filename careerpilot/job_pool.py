@@ -1,7 +1,7 @@
 """Durable offer pool. Missing search results never imply an expired job."""
 import time
 import uuid
-from sqlalchemy import MetaData, Table, Column, String, Float, JSON, insert, update, select, case
+from sqlalchemy import MetaData, Table, Column, String, Float, JSON, insert, update, select, case, or_, delete
 from sqlalchemy.exc import IntegrityError
 from careerpilot.contracts import Job
 from careerpilot.policy import digest
@@ -11,6 +11,23 @@ metadata=MetaData()
 offers=Table('job_offers',metadata,Column('id',String,primary_key=True),Column('url',String,unique=True),
     Column('payload',JSON,nullable=False),Column('status',String,nullable=False),Column('first_seen',Float),
     Column('last_seen',Float),Column('verified_at',Float),Column('expires_at',Float))
+search_offers = Table('search_offers', metadata,
+    Column('scope', String, primary_key=True), Column('offer_id', String, primary_key=True),
+    Column('expires_at', Float, nullable=False))
+
+
+def search_scope(user_id, search):
+    return digest([user_id, search.model_dump()])
+
+
+def visible_offer(scope):
+    official = offers.c.payload['source'].as_string().like('official:%')
+    if scope is None:
+        return official
+    scoped = select(search_offers.c.offer_id).where(
+        search_offers.c.scope == scope, search_offers.c.expires_at >= time.time(),
+    )
+    return or_(official, offers.c.id.in_(scoped))
 workspace=Table('candidate_workspace',metadata,Column('id',String,primary_key=True),Column('payload',JSON),
     Column('updated',Float),Column('next_collection',Float),Column('lease_until',Float),Column('error',String))
 search_checks=Table('shared_search_checks',metadata,Column('id',String,primary_key=True),
@@ -35,16 +52,28 @@ class JobPool:
     def __init__(self,store):
         self.store=store;metadata.create_all(store.engine)
 
-    def observe(self,jobs,now=None,ttl=86400):
+    def observe(self,jobs,now=None,ttl=86400, *, scope=None):
         now=time.time() if now is None else now
         with self.store.engine.begin() as c:
+            if scope is not None:
+                c.execute(delete(search_offers).where(search_offers.c.expires_at < now))
             for job in jobs:
                 values=dict(payload=job.model_dump(),status='active',last_seen=now,expires_at=now+ttl)
-                old=c.execute(select(offers.c.id,offers.c.status).where(offers.c.url==job.url)).first()
+                old=c.execute(select(offers.c.id,offers.c.status,offers.c.payload).where(offers.c.url==job.url)).first()
                 if old:
                     if old.status=='expired':values['status']='expired'
-                    c.execute(update(offers).where(offers.c.id==old.id).values(**values))
+                    # Keep the authoritative employer record when a board returns the same URL.
+                    if not (scope is not None and old.payload['source'].startswith('official:')):
+                        c.execute(update(offers).where(offers.c.id==old.id).values(**values))
                 else:c.execute(insert(offers).values(id=digest(job.url),url=job.url,first_seen=now,**values))
+                if scope is not None:
+                    if self.store.engine.dialect.name == 'sqlite':
+                        from sqlalchemy.dialects.sqlite import insert as upsert
+                    else:
+                        from sqlalchemy.dialects.postgresql import insert as upsert
+                    c.execute(upsert(search_offers).values(scope=scope, offer_id=digest(job.url), expires_at=now+ttl)
+                              .on_conflict_do_update(index_elements=['scope', 'offer_id'],
+                                                     set_={'expires_at': now+ttl}))
 
     def list(self,status=None,now=None):
         now=time.time() if now is None else now
@@ -70,7 +99,7 @@ class JobPool:
         else:
             from sqlalchemy.dialects.postgresql import insert as upsert
         connection.execute(upsert(workspace).values(id=user_id, lease_until=0, **values)
-                           .on_conflict_do_update(index_elements=['id'], set_=values))
+                           .on_conflict_do_update(index_elements=['id'], set_={**values, 'lease_until': 0}))
 
     def settings(self,user_id="owner"):
         with self.store.engine.connect() as c:
@@ -96,25 +125,33 @@ class JobPool:
         with self.store.engine.begin() as connection:
             updated = connection.execute(update(workspace).where(
                 workspace.c.id == user_id, workspace.c.updated == saved['updated'],
-            ).values(payload=payload, updated=now, next_collection=now))
+            ).values(payload=payload, updated=now, next_collection=now, lease_until=0))
             if updated.rowcount != 1:
                 raise Conflict('Your profile changed. Refresh and submit your answers again.')
 
-    def claim_collection(self,now=None,*,user_id="owner"):
+    def claim_collection(self,now=None,*,user_id="owner",expected_update=None):
         now=time.time() if now is None else now
+        statement = update(workspace).where(workspace.c.id == user_id, workspace.c.next_collection <= now,
+                                            workspace.c.lease_until <= now)
+        if expected_update is not None:
+            statement = statement.where(workspace.c.updated == expected_update)
         with self.store.engine.begin() as c:
-            result=c.execute(update(workspace).where(workspace.c.id==user_id,workspace.c.next_collection<=now,
-                workspace.c.lease_until<=now).values(lease_until=now+300))
+            result = c.execute(statement.values(lease_until=now+300))
             return result.rowcount==1
 
-    def finish_collection(self,interval,error=None,*,user_id="owner"):
+    def finish_collection(self,interval,error=None,*,user_id="owner",expected_update=None):
+        statement = update(workspace).where(workspace.c.id == user_id)
+        if expected_update is not None:
+            statement = statement.where(workspace.c.updated == expected_update)
         with self.store.engine.begin() as c:
-            c.execute(update(workspace).where(workspace.c.id==user_id).values(next_collection=time.time()+interval,lease_until=0,error=error))
+            c.execute(statement.values(next_collection=time.time()+interval,lease_until=0,error=error))
 
     def workspaces(self):
+        owner = getattr(self.store, "local_owner", None)
+        scope = workspace.c.id == owner if owner is not None else workspace.c.id != 'owner'
         with self.store.engine.connect() as connection:
             return [dict(row) for row in connection.execute(
-                select(workspace).where(workspace.c.id != 'owner'),
+                select(workspace).where(scope),
             ).mappings()]
 
     def claim_search(self, key):
@@ -137,20 +174,28 @@ class JobPool:
                 next_check=time.time() + interval, lease_until=0,
             ))
 
-    def public_offers(self):
+    def workspace_scope(self, user_id):
+        from careerpilot.discovery import SearchQuery
+
+        saved = self.settings(user_id) if user_id else None
+        if saved and saved['payload'].get('search'):
+            return search_scope(user_id, SearchQuery.model_validate(saved['payload']['search']))
+        return None
+
+    def public_offers(self, *, scope=None):
         with self.store.engine.connect() as connection:
             rows = connection.execute(select(offers).where(
-                offers.c.payload['source'].as_string().like('official:%'),
+                visible_offer(scope),
             ).order_by(offers.c.last_seen.desc()).limit(1500)).mappings()
             return [
                 {**row, 'status': 'stale' if row['status'] == 'active' and row['expires_at'] < time.time() else row['status']}
                 for row in rows if row['payload'].get('synthetic') is False
             ]
 
-    def public_description(self, offer_id):
+    def public_description(self, offer_id, *, scope=None):
         with self.store.engine.connect() as connection:
             payload = connection.execute(select(offers.c.payload).where(
-                offers.c.id == offer_id, offers.c.payload['source'].as_string().like('official:%'),
+                offers.c.id == offer_id, visible_offer(scope),
             )).scalar_one_or_none()
         if not payload or payload.get('synthetic') is not False:
             raise KeyError('Offer not found')

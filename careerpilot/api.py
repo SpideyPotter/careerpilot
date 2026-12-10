@@ -11,16 +11,30 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StrictStr
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 from . import accounts, form_memory
 from .contracts import (ApprovalRequest, EditRequest, CareerPilotReport, MatchBatch, Profile)
-from .store import Store, Conflict
+from .store import Store, Conflict, run_owners
 from .mcp_client import call_tool
 from .security import BodyLimitMiddleware, validate_production, require_run_owner
 
 STATIC = Path(__file__).parent / "static"
+LOCAL_ADDRESSES = {"127.0.0.1", "::1", "localhost"}
+
+
+def local_owner(store):
+    from .job_pool import workspace
+
+    with store.engine.connect() as connection:
+        owners = set(connection.scalars(select(workspace.c.id)))
+        owners.update(connection.scalars(select(run_owners.c.user_id).distinct()))
+        if not owners:
+            owners.update(connection.scalars(select(accounts.users.c.id)))
+    if len(owners) > 1:
+        raise RuntimeError("Personal mode needs a database with just one workspace owner. Use a separate database or export your workspace first.")
+    return next(iter(owners), "local-owner")
 
 
 class SessionRequest(BaseModel):
@@ -42,6 +56,9 @@ async def lifespan(app):
     from .employer_credentials import metadata as employer_credentials_metadata
     employer_credentials_metadata.create_all(store.engine)
     JobPool(store)
+    app.state.local_owner = None
+    if os.getenv("CP_PERSONAL_WORKSPACE") == "1":
+        app.state.local_owner = store.local_owner = local_owner(store)
     from .browser.executor import BrowserExecutor
     app.state.browser = BrowserExecutor(store)
     store.recover()
@@ -82,6 +99,15 @@ app = FastAPI(title="CareerPilot",version="0.1.0",lifespan=lifespan,docs_url="/a
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
+    owner = getattr(request.app.state, "local_owner", None)
+    if owner is not None:
+        if not request.client or request.client.host not in LOCAL_ADDRESSES or request.url.hostname not in LOCAL_ADDRESSES:
+            return JSONResponse({"detail": "The personal workspace is available on loopback only."}, status_code=403)
+        if request.url.path in {"/api/accounts", "/api/logout"} or (
+            request.url.path == "/api/session" and request.method != "GET"
+        ):
+            return JSONResponse({"detail": "Record not found"}, status_code=404)
+        request.state.user_id = owner
     if request.method not in {"GET","HEAD","OPTIONS"}:
         origin = request.headers.get("origin")
         if origin and origin.rstrip("/") != str(request.base_url).rstrip("/"):
@@ -97,7 +123,7 @@ async def guard(request: Request, call_next):
         if content_length > 3_000_000:
             return JSONResponse({"detail":"Request too large"},status_code=413)
     path = request.url.path
-    if path.startswith("/api/"):
+    if path.startswith("/api/") and owner is None:
         public = (
             (request.method == "GET" and path in {"/api/health", "/api/ready", "/api/offers"})
             or (request.method == "GET" and path.startswith("/api/offers/") and path.endswith("/description"))
@@ -187,6 +213,8 @@ def session(body: SessionRequest, request: Request):
 
 @app.get("/api/session")
 def session_status(request: Request):
+    if getattr(request.app.state, "local_owner", None) is not None:
+        return {"signed_in": True, "personal": True}
     response = JSONResponse({"signed_in": True})
     response.set_cookie(accounts.SESSION_COOKIE, request.cookies[accounts.SESSION_COOKIE], httponly=True,
                         secure=os.getenv("CP_ENV") == "production" or request.url.scheme == "https",
@@ -347,8 +375,10 @@ async def extract(body: ResumeExtractRequest):
 
 @app.get("/")
 def index(request: Request):
-    user = accounts.session_user(request.app.state.store.engine, request.cookies.get(accounts.SESSION_COOKIE))
     headers = {"Cache-Control": "no-store"}
+    if getattr(request.app.state, "local_owner", None) is not None:
+        return RedirectResponse("/workspace", headers=headers)
+    user = accounts.session_user(request.app.state.store.engine, request.cookies.get(accounts.SESSION_COOKIE))
     if user:
         return RedirectResponse("/workspace", headers=headers)
     return FileResponse(STATIC / "landing.html", headers=headers)
@@ -420,7 +450,7 @@ def get_workspace(request: Request):
 def get_offers(request: Request, compact: bool = False):
     pool=JobPool(request.app.state.store)
     user_id = request.state.user_id
-    offers = pool.public_offers()
+    offers = pool.public_offers(scope=pool.workspace_scope(user_id))
     applications = pool.applications(user_id) if user_id else []
     if user_id:
         applications.extend(eligibility_application_progress(pool, user_id, applications))
@@ -496,7 +526,8 @@ def eligibility_application_progress(pool, user_id, applications):
 
 @app.get('/api/offers/{offer_id}/description')
 def offer_description(offer_id: str, request: Request):
-    return {'description': JobPool(request.app.state.store).public_description(offer_id)}
+    pool = JobPool(request.app.state.store)
+    return {'description': pool.public_description(offer_id, scope=pool.workspace_scope(request.state.user_id))}
 
 
 from .email_connection import router as email_router

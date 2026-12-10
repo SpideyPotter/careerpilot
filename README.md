@@ -30,7 +30,7 @@ Open **http://localhost:8000**. API documentation is at `/api/docs`.
 The launcher finds `.venv-crew`, `.venv-review-crew` or `.venv-research`. Use
 `--research-python /path/to/python` to select another environment.
 
-1. Sign in, open **Your profile**, enter facts or upload a PDF, and review the extracted fields.
+1. Open **Your profile**, enter facts or upload a PDF, and review the extracted fields.
 2. Add search preferences, projects and any verified reusable answers. Confirm the
    facts and save to enable background collection.
 3. Open **Jobs** to view collected offers, descriptions, source links and fit
@@ -53,47 +53,42 @@ Gemini review identifiers can be derived from the configured `gemini/` CrewAI
 identifier. Merely having a credential present does not enable model inference.
 Provider failures remain visible rather than becoming successful fixture output.
 
-SQLite persists at `data/careerpilot.db`. Visitors can browse shared live jobs.
-Create an account and sign in to save a profile, import resume evidence, and work
-on applications. Collection reuses identical searches across accounts and
-publishes the listings to one job pool. Fit assessments remain private.
-
-If you are upgrading an existing single-owner workspace, run this command on
-the project host before registering your email in the dashboard:
-
-```bash
-.venv-control/bin/python scripts/claim_workspace.py
-```
-
-The command prompts for the owner's email and password locally and assigns the
-existing profile and run history to that account. The control and research
-services bind to loopback by default. The launcher creates a service token for
-private control-to-research traffic if absent.
+The launcher opens a personal workspace without registration or sign-in.
+Import your PDF résumé, verify the extracted details, and save your search
+preferences. SQLite persists at `data/careerpilot.db`. An existing database
+with one workspace owner keeps its profile, uploads, and run history.
+Personal mode binds to loopback. Use an SSH tunnel for remote access to your
+own instance. The legacy account flow remains available with `--accounts`
+for deployments that expose the dashboard to a network.
 
 The shared pool imports open roles from configured employer careers pages and
 their official hiring feeds. Collection does not filter by a candidate's role or
-location. Fit scoring and the application queue are evaluated separately.
+location for those employer feeds. Scheduled searches also use the sources,
+keywords, and location saved in Your Profile. The dashboard and fit assessment
+combine those results with the employer pool.
 Add employer careers URLs with the optional local `CP_OFFICIAL_CAREERS` JSON
 mapping from company name to careers page. Browser filling currently supports Workday and Ashby.
+
+Set `CP_ENABLE_BROWSER_SUBMIT=1` and configure allowed employer origins to
+enable browser submission. Use the profile's automatic-submission setting only
+if you want qualified applications sent without reviewing each one.
 
 ## Verify the local workspace
 
 ```bash
 PLAYWRIGHT_BROWSERS_PATH="$PWD/data/playwright" .venv-control/bin/python -m pytest -q
-.venv-control/bin/python scripts/smoke.py
+.venv-control/bin/python scripts/smoke.py --personal
 .venv-control/bin/python scripts/evaluate.py --repeats 1
 ```
 
-The smoke test exercises account sign-in and isolation, ADK, CrewAI, A2A, both
-MCP servers, and a controlled Chromium submission. Add `--inference model` to
+The personal smoke test opens the workspace directly and exercises ADK,
+CrewAI, A2A, both MCP servers, and a controlled Chromium submission. Add `--inference model` to
 the smoke command to use the configured provider. The fixture pilot compares
 sequential and parallel discovery using an isolated database.
 
-Open the dashboard signed out and confirm Jobs loads from the shared live pool.
-Sign in with your account and check that your saved profile and resume evidence
-appear. Sign out and confirm the public job list is still available. To verify
-account isolation, repeat with a second authorized account and check that the
-first account's profile, runs, uploads, and applications are inaccessible.
+Open the dashboard and check that Jobs loads and your saved profile and résumé
+evidence appear. Run the smoke test without `--personal` to check the legacy
+account flow.
 
 ## Capabilities and boundaries
 

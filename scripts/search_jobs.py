@@ -1,11 +1,12 @@
-"""Read-only JobSpy search through Jobs MCP; persist actual outputs and errors."""
+"""Search public jobs through Jobs MCP and record results and source errors."""
 import argparse
 import asyncio
 import json
 from pathlib import Path
 import time
+from typing import get_args
 import uuid
-from careerpilot.discovery import SearchQuery
+from careerpilot.discovery import SearchQuery, SearchSite
 from careerpilot.mcp_client import call_tool
 
 
@@ -13,7 +14,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--search-term',required=True)
     parser.add_argument('--location',required=True)
-    parser.add_argument('--site',action='append',choices=['indeed','linkedin','naukri'])
+    parser.add_argument('--site',action='append',choices=get_args(SearchSite))
     parser.add_argument('--country',default='India')
     parser.add_argument('--limit',type=int,default=10)
     args=parser.parse_args()
