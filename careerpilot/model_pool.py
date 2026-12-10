@@ -23,6 +23,7 @@ from careerpilot.model_config import crew_model_options, retry_after, safe_model
 COMPATIBLE = {
     'groq': ('https://api.groq.com/openai/v1', 'GROQ_API_KEY'),
     'mistral': ('https://api.mistral.ai/v1', 'MISTRAL_API_KEY'),
+    'zai': ('https://api.z.ai/api/paas/v4', 'ZAI_API_KEY'),
 }
 # Providers CrewAI routes natively, with the key each needs.
 NATIVE_KEYS = {'gemini': ('GOOGLE_API_KEY', 'GEMINI_API_KEY'), 'openrouter': ('OPENROUTER_API_KEY',),
@@ -81,7 +82,7 @@ def gemini_key_slots():
 def configured(model):
     name = provider(model)
     if name in COMPATIBLE:
-        return bool(os.getenv(COMPATIBLE[name][1]))
+        return bool(os.getenv(COMPATIBLE[name][1], '').strip())
     return any(os.getenv(key) for key in NATIVE_KEYS.get(name, ())) if name in NATIVE_KEYS else True
 
 
@@ -110,10 +111,12 @@ def llm_options(model):
             options['api_key'] = os.environ[f'GEMINI_API_KEY_{slot}'].strip()
         return options
     base_url, key = COMPATIBLE[name]
+    if name == 'zai':
+        base_url = os.getenv('ZAI_BASE_URL', '').strip() or base_url
     options = crew_model_options(model)
     # custom_openai strips one leading "openai/", so the provider's own id is passed through unchanged.
     options.update(model='openai/' + model.split('/', 1)[1], custom_openai=True, base_url=base_url,
-                   api_key=os.environ[key], max_tokens=MAX_OUTPUT.get(name, 4096))
+                   api_key=os.environ[key].strip(), max_tokens=MAX_OUTPUT.get(name, 4096))
     return options
 
 

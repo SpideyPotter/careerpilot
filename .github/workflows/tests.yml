@@ -16,3 +16,26 @@ jobs:
           cache: pip
       - run: python -m pip install '.[test]' fastapi 'mcp>=1.12,<2' pypdf
       - run: python -m pytest -q
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      OTEL_SDK_DISABLED: 'true'
+      CREWAI_DISABLE_TELEMETRY: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-*.lock
+      - name: Install control and research dependencies
+        run: |
+          python -m venv .venv-control
+          .venv-control/bin/python -m pip install -r requirements-control.lock
+          .venv-control/bin/python -m pip install --no-deps -e .
+          .venv-control/bin/python -m pip install -e '.[discovery,browser]'
+          python -m venv .venv-crew
+          .venv-crew/bin/python -m pip install -r requirements-research.lock
+          .venv-crew/bin/python -m pip install --no-deps -e .
+      - run: .venv-control/bin/python -m playwright install --with-deps chromium
+      - run: .venv-control/bin/python scripts/smoke.py --personal
