@@ -22,6 +22,7 @@ jobs:
     env:
       OTEL_SDK_DISABLED: 'true'
       CREWAI_DISABLE_TELEMETRY: 'true'
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/data/playwright
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
